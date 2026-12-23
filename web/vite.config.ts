@@ -6,5 +6,8 @@ export default defineConfig({
   plugins: [tailwindcss(), reactRouter()],
   resolve: {
     tsconfigPaths: true,
-  },
+    },
+    server: {
+      proxy: {"/api": "http://localhost:3000"},
+  }
 });
