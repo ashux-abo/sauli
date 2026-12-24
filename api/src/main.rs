@@ -1,4 +1,5 @@
 mod db;
+mod models;
 
 use axum::extract::State;
 use axum::{Router, routing::get};
