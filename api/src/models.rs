@@ -1,4 +1,5 @@
 use chrono::{DateTime, NaiveDate, Utc};
+use serde::Deserialize;
 use serde::Serialize;
 use uuid::Uuid;
 
@@ -8,6 +9,11 @@ pub struct People {
     pub name: String,
     pub share_token: Option<String>,
     pub archived_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct PeopleInput {
+    pub name: String,
 }
 
 #[derive(Debug, Serialize, sqlx::FromRow)]
