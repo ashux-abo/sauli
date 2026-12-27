@@ -1,8 +1,8 @@
 mod db;
 mod models;
+mod routes;
 
-use axum::extract::State;
-use axum::{Router, routing::get};
+use axum::{extract::State, routing::get};
 
 #[tokio::main]
 async fn main() {
@@ -10,9 +10,8 @@ async fn main() {
     let state = db::AppState { db: pool };
 
     //build application with a single route
-    let app = Router::new()
-        .route("/", get(|| async { "Hello, World" }))
-        .route("/api/health", get(health))
+    let app = routes::create_router()
+        .route("/heath", get(health))
         .with_state(state);
     //listen to port 3000
     let listener = tokio::net::TcpListener::bind("0.0.0.0:3000").await.unwrap();
