@@ -7,6 +7,10 @@ use axum::Router;
 
 pub fn create_router() -> Router<AppState> {
     Router::new()
-        .nest("/api/people", people::router())
-        .nest("/api/entries", entries::router().merge(payments::router()))
+        .nest("/api/people", people::router()) // people.rs
+        .nest("/api/people/{person_id}/entries", entries::router()) // entries.rs
+        .nest(
+            "/api/people/{person_id}/entries/{entry_id}/payments",
+            payments::router(),
+        ) // payments.rs
 }
