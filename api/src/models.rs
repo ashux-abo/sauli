@@ -17,7 +17,7 @@ pub struct PeopleInput {
 }
 
 #[derive(Debug, Serialize, sqlx::FromRow)]
-pub struct Entries {
+pub struct Entry {
     pub id: Uuid,
     pub person_id: Uuid,
     pub direction: String,
@@ -29,11 +29,28 @@ pub struct Entries {
     pub returned_at: Option<DateTime<Utc>>,
 }
 
+#[derive(Debug, Deserialize)]
+pub struct EntryInput {
+    pub direction: String,
+    pub _type: String,
+    pub entry_type: String,
+    pub amount_centavos: Option<i64>,
+    pub note: String,
+    pub entry_date: NaiveDate,
+    pub due_date: Option<NaiveDate>,
+}
+
 #[derive(Debug, Serialize, sqlx::FromRow)]
-pub struct Payments {
+pub struct Payment {
     pub id: Uuid,
     pub entry_id: Uuid,
     pub amount_centavos: Option<i64>,
     pub note: Option<String>,
     pub created_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct PaymentInput {
+    pub amount_centavos: i64,
+    pub note: Option<String>,
 }
