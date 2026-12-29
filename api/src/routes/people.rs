@@ -48,15 +48,28 @@ async fn get_people(
 }
 
 async fn create_people(
+    State(state): State<AppState>,
     Json(people): Json<PeopleInput>,
-) -> Result<(StatusCode, String), (StatusCode, &'static str)> {
+) -> Result<(StatusCode, Json<People>), (StatusCode, &'static str)> {
     let name = people.name.trim();
 
     if name.is_empty() {
         return Err((StatusCode::BAD_REQUEST, "Name cannot be blank."));
     }
 
-    Ok((StatusCode::CREATED, format!("Created {name}")))
+    let person = sqlx::query_as::<_, People>(
+        "INSERT INTO people (name) VALUES ($1)
+        RETURNING id, name, share_token, archived_at",
+    )
+    .bind(name)
+    .fetch_one(&state.db)
+    .await
+    .map_err(|e| {
+        eprintln!("create_people failed: {e}");
+        (StatusCode::INTERNAL_SERVER_ERROR, "Database Error.")
+    })?;
+
+    Ok((StatusCode::CREATED, Json(person)))
 }
 
 async fn update_people(
