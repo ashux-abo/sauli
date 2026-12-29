@@ -1,6 +1,6 @@
 # Sauli
 
-Sauli is a web app that keeps a record of the things you lend to others and the things you borrow from them. The name comes from the Filipino word "sauli", which means to return something.
+Sauli is a web app that keeps a record of the things you lend to others and the things you borrow from them.
 
 ## The problem it solves
 
@@ -39,6 +39,24 @@ createdb sauli
 ```
 
 This makes an empty PostgreSQL database named `sauli`. If your computer does not recognize the command, create the database using pgAdmin instead.
+
+### Optional: run the database with Docker
+
+Use this instead of installing PostgreSQL and doing step 2. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/), open it, then run this in the `sauli` folder:
+
+```bash
+docker compose up db
+```
+
+This starts PostgreSQL and creates the `sauli` database using the settings in `compose.yaml`. Keep that terminal open and use a new one for the next steps. Press Ctrl+C to stop it. Your records stay saved for the next run.
+
+In step 3, use this line instead:
+
+```
+DATABASE_URL=postgres://postgres:sauli@localhost:5432/sauli
+```
+
+The password `sauli` is only for running the project on your own computer.
 
 ### 3. Add your database connection
 
