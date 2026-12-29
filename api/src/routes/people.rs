@@ -1,6 +1,6 @@
 use crate::{
     db::AppState,
-    models::{People, PeopleInput},
+    models::{People, PeopleInput, PeoplePatch},
 };
 use axum::{
     Json, Router,
@@ -13,7 +13,10 @@ use uuid::Uuid;
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/", get(list_people).post(create_people))
-        .route("/{id}", get(get_people).put(update_people))
+        .route(
+            "/{id}",
+            get(get_people).put(update_people).patch(patch_people),
+        )
 }
 
 async fn list_people(
@@ -95,4 +98,30 @@ async fn update_people(
     }
 
     Ok("Successfully Updated")
+}
+
+async fn patch_people(
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+    Json(input): Json<PeoplePatch>,
+) -> Result<Json<People>, (StatusCode, &'static str)> {
+    let name = input.name.as_deref().map(str::trim);
+
+    if name == Some("") {
+        return Err((StatusCode::BAD_REQUEST, "Name cannot be blank."));
+    }
+
+    let person = sqlx::query_as::<_, People>(include_str!("../sql/patch_people.sql"))
+        .bind(name)
+        .bind(input.archived)
+        .bind(id)
+        .fetch_optional(&state.db)
+        .await
+        .map_err(|e| {
+            eprintln!("patch_people failed: {e}");
+            (StatusCode::INTERNAL_SERVER_ERROR, "Database Error.")
+        })?
+        .ok_or((StatusCode::NOT_FOUND, "Person not found."))?;
+
+    Ok(Json(person))
 }

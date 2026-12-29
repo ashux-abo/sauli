@@ -16,6 +16,12 @@ pub struct PeopleInput {
     pub name: String,
 }
 
+#[derive(Debug, Deserialize)]
+pub struct PeoplePatch {
+    pub name: Option<String>,
+    pub archived: Option<bool>,
+}
+
 #[derive(Debug, Serialize, sqlx::FromRow)]
 pub struct Entry {
     pub id: Uuid,
