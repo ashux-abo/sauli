@@ -1,87 +1,76 @@
 # Sauli
 
-A modern, production-ready template for building full-stack React applications using React Router.
+Sauli is a web app that keeps a record of the things you lend to others and the things you borrow from them. The name comes from the Filipino word "sauli", which means to return something.
 
-[![Open in StackBlitz](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/github/remix-run/react-router-templates/tree/main/default)
+## The problem it solves
 
-## Features
+You lend a charger to a classmate. A friend borrows your book. You borrow money for lunch. A few weeks later, nobody remembers who has what, or when it was supposed to come back. Asking can feel awkward, especially when you are not sure yourself.
 
-- 🚀 Server-side rendering
-- ⚡️ Hot Module Replacement (HMR)
-- 📦 Asset bundling and optimization
-- 🔄 Data loading and mutations
-- 🔒 TypeScript by default
-- 🎉 TailwindCSS for styling
-- 📖 [React Router docs](https://reactrouter.com/)
+Sauli gives you one place to write it down, so you can check what you lent, what you still need to return, and who is involved.
 
-## Getting Started
+## Built with
 
-### Installation
+1. React for the screens you see and click
+2. Rust for the server that handles your requests
+3. PostgreSQL for saving your records
 
-Install the dependencies:
+## Installation and setup
+
+### What you need first
+
+1. [Git](https://git-scm.com) to download the project
+2. [Node.js](https://nodejs.org) (LTS version) to run the React app
+3. [Rust](https://rustup.rs) to run the server
+4. [PostgreSQL](https://www.postgresql.org/download/) to run the database
+
+### 1. Download the project
 
 ```bash
-npm install
+git clone https://github.com/ashux-abo/sauli.git sauli
+cd sauli
 ```
 
-### Development
+The first line copies the project into a folder named `sauli`. The second line opens that folder.
 
-Start the development server with HMR:
+### 2. Create the database
 
 ```bash
+createdb sauli
+```
+
+This makes an empty PostgreSQL database named `sauli`. If your computer does not recognize the command, create the database using pgAdmin instead.
+
+### 3. Add your database connection
+
+Inside the `api` folder, create a file named `.env` and add this line:
+
+```
+DATABASE_URL=postgres://postgres:yourpassword@localhost:5432/sauli
+```
+
+This tells the server where the database is. Replace `yourpassword` with your PostgreSQL password. Do not upload this file to GitHub.
+
+### 4. Start the server
+
+```bash
+cd api
+cargo run
+```
+
+The first line opens the server folder. The second line downloads what Rust needs, builds the server, and starts it. The first run can take a few minutes.
+
+### 5. Start the web app
+
+Open a second terminal in the `sauli` folder, so the server keeps running in the first one.
+
+```bash
+cd web
+npm install
 npm run dev
 ```
 
-Your application will be available at `http://localhost:5173`.
+The first line opens the web app folder. The second line downloads the packages it needs. The third line starts the app. Open the link shown in your terminal, usually http://localhost:5173.
 
-## Building for Production
+## License
 
-Create a production build:
-
-```bash
-npm run build
-```
-
-## Deployment
-
-### Docker Deployment
-
-To build and run using Docker:
-
-```bash
-docker build -t my-app .
-
-# Run the container
-docker run -p 3000:3000 my-app
-```
-
-The containerized application can be deployed to any platform that supports Docker, including:
-
-- AWS ECS
-- Google Cloud Run
-- Azure Container Apps
-- Digital Ocean App Platform
-- Fly.io
-- Railway
-
-### DIY Deployment
-
-If you're familiar with deploying Node applications, the built-in app server is production-ready.
-
-Make sure to deploy the output of `npm run build`
-
-```
-├── package.json
-├── package-lock.json (or pnpm-lock.yaml, or bun.lockb)
-├── build/
-│   ├── client/    # Static assets
-│   └── server/    # Server-side code
-```
-
-## Styling
-
-This template comes with [Tailwind CSS](https://tailwindcss.com/) already configured for a simple default starting experience. You can use whatever CSS framework you prefer.
-
----
-
-Built with ❤️ using React Router.
+Sauli is released under the MIT License. See the [LICENSE](LICENSE) file for the full text.
