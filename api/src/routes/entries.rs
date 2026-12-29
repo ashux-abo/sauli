@@ -1,6 +1,6 @@
 use crate::{
     db::AppState,
-    models::{Entry, EntryInput},
+    models::{Entry, EntryInput, EntryPatch},
 };
 use axum::{
     Json, Router,
@@ -15,7 +15,12 @@ type ApiError = (StatusCode, &'static str);
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/", get(list_entries).post(create_entries))
-        .route("/{id}", get(get_entries_by_id).put(update_entries))
+        .route(
+            "/{id}",
+            get(get_entries_by_id)
+                .put(update_entries)
+                .patch(patch_entry),
+        )
 }
 
 fn db_error(_: sqlx::Error) -> ApiError {
@@ -118,6 +123,66 @@ async fn update_entries(
     .await
     .map_err(db_error)?
     .ok_or((StatusCode::NOT_FOUND, "entry not found"))?;
+
+    Ok(Json(entry))
+}
+
+async fn patch_entry(
+    State(state): State<AppState>,
+    Path((person_id, id)): Path<(Uuid, Uuid)>,
+    Json(input): Json<EntryPatch>,
+) -> Result<Json<Entry>, ApiError> {
+    let note = input.note.as_deref().map(str::trim);
+
+    if note == Some("") {
+        return Err((StatusCode::BAD_REQUEST, "Note cannot be empty."));
+    }
+
+    let mut tx = state.db.begin().await.map_err(db_error)?;
+
+    let current = sqlx::query_scalar::<_, Option<i64>>(
+        "SELECT amount_centavos FROM entries
+         WHERE id = $1 AND person_id = $2 FOR UPDATE",
+    )
+    .bind(id)
+    .bind(person_id)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|e| {
+        eprintln!("Select amount centavos failed: {e}");
+        (StatusCode::BAD_REQUEST, "Failed to request.")
+    })?
+    .ok_or((StatusCode::NOT_FOUND, "Entry not found."))?;
+
+    if let Some(amount) = input.amount_centavos {
+        let paid = sqlx::query_scalar::<_, i64>(
+            "SELECT COALESCE(SUM(amount_centavos), 0)::BIGINT
+             FROM payments WHERE entry_id = $1
+            ",
+        )
+        .bind(id)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(db_error)?;
+
+        if current.is_none() || amount <= 0 || amount < paid {
+            return Err((StatusCode::BAD_REQUEST, "Invalid amount."));
+        }
+    }
+
+    let entry = sqlx::query_as::<_, Entry>(include_str!("../sql/patch_entry.sql"))
+        .bind(input.amount_centavos)
+        .bind(note)
+        .bind(input.returned)
+        .bind(id)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(|e| {
+            eprint!("Failed to patch entry.{e}");
+            (StatusCode::INTERNAL_SERVER_ERROR, "Database Error.")
+        })?;
+
+    tx.commit().await.map_err(db_error)?;
 
     Ok(Json(entry))
 }

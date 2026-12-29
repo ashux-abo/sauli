@@ -48,6 +48,13 @@ pub struct EntryInput {
     pub due_date: Option<NaiveDate>,
 }
 
+#[derive(Debug, Deserialize)]
+pub struct EntryPatch {
+    pub amount_centavos: Option<i64>,
+    pub note: Option<String>,
+    pub returned: Option<bool>,
+}
+
 #[derive(Debug, Serialize, sqlx::FromRow)]
 pub struct Payment {
     pub id: Uuid,
