@@ -54,23 +54,24 @@ async fn create_entries(
 ) -> Result<(StatusCode, Json<Entry>), ApiError> {
     validate(&input)?;
 
-    let entry = sqlx::query_as::<_, Entry>(
-        "INSERT INTO entries
-            (id, person_id, direction, type, amount_centavos, note, entry_date, due_date)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-         RETURNING *",
-    )
-    .bind(Uuid::new_v4())
-    .bind(person_id)
-    .bind(input.direction)
-    .bind(input.entry_type)
-    .bind(input.amount_centavos)
-    .bind(input.note)
-    .bind(input.entry_date)
-    .bind(input.due_date)
-    .fetch_one(&state.db)
-    .await
-    .map_err(db_error)?;
+    let entry = sqlx::query_as::<_, Entry>(include_str!("../sql/insert_entry.sql"))
+        .bind(Uuid::new_v4())
+        .bind(person_id)
+        .bind(input.direction)
+        .bind(input.entry_type)
+        .bind(input.amount_centavos)
+        .bind(input.note)
+        .bind(input.entry_date)
+        .bind(input.due_date)
+        .fetch_one(&state.db)
+        .await
+        .map_err(|e| {
+            eprintln!("INSERT FAILED: {e}");
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Insert failed, check terminal.",
+            )
+        })?;
 
     Ok((StatusCode::CREATED, Json(entry)))
 }

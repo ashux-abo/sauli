@@ -21,7 +21,9 @@ pub struct Entry {
     pub id: Uuid,
     pub person_id: Uuid,
     pub direction: String,
-    pub _type: String,
+    #[serde(rename = "type")]
+    #[sqlx(rename = "type")]
+    pub entry_type: String,
     pub amount_centavos: Option<i64>,
     pub note: String,
     pub entry_date: NaiveDate,
@@ -32,11 +34,11 @@ pub struct Entry {
 #[derive(Debug, Deserialize)]
 pub struct EntryInput {
     pub direction: String,
-    pub _type: String,
+    #[serde(rename = "type")]
     pub entry_type: String,
     pub amount_centavos: Option<i64>,
     pub note: String,
-    pub entry_date: NaiveDate,
+    pub entry_date: Option<NaiveDate>,
     pub due_date: Option<NaiveDate>,
 }
 
