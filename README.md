@@ -1,6 +1,6 @@
 # Sauli
 
-Sauli is a web app that keeps a record of the things you lend to others and the things you borrow from them. The name comes from the Filipino word "sauli", which means to return something.
+Sauli is a web app that keeps a record of the things you lend to others and the things you borrow from them.
 
 ## The problem it solves
 
