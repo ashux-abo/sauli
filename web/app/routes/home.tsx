@@ -52,7 +52,11 @@ export default function Home() {
         <AddRecordModal
           friends={friends}
           onClose={() => setAdding(false)}
-          onAddFriend={(name) => setFriends((list) => [...list, { id: crypto.randomUUID(), name }])}
+          onAddFriend={(name) => {
+            const person: Person = { id: crypto.randomUUID(), name }
+            setFriends((list) => [...list, person])
+            return person
+          }}
           onSave={(entry) => {
             setEntries((list) => [entry, ...list])
             setAdding(false)
