@@ -6,17 +6,19 @@ interface Props {
   friends: Person[]
   selectedId?: string
   onSelect: (id: string) => void
-  onAddFriend: (name: string) => Person
+  onAddFriend: (name: string) => Promise<Person>
 }
 
 export function FriendPicker({ friends, selectedId, onSelect, onAddFriend }: Props) {
   const [name, setName] = useState("")
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
-  function add(e: React.FormEvent) {
+  async function add(e: React.FormEvent) {
     e.preventDefault()
     const trimmed = name.trim()
-    if (!trimmed) return
+    if (!trimmed || saving) return
 
     const existing = friends.find((f) => f.name.toLowerCase() === trimmed.toLowerCase())
     if (existing) {
@@ -26,10 +28,18 @@ export function FriendPicker({ friends, selectedId, onSelect, onAddFriend }: Pro
       return
     }
 
-    const person = onAddFriend(trimmed)
-    onSelect(person.id)
-    setName("")
-    setNotice(null)
+    setSaving(true)
+    setError(null)
+    try {
+      const person = await onAddFriend(trimmed)
+      onSelect(person.id)
+      setName("")
+      setNotice(null)
+    } catch {
+      setError("We couldn't add that person. Check your connection and try again.")
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (

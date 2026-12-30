@@ -6,7 +6,7 @@ import { FriendPicker } from "./FriendPicker"
 
 interface Props {
   friends: Person[]
-  onAddFriend: (name: string) => Person
+  onAddFriend: (name: string) => Promise<Person>
   onSave: (entry: Entry) => void
   onClose: () => void
 }

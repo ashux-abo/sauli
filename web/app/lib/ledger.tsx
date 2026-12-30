@@ -2,6 +2,7 @@ import { createContext, useContext, useState, type ReactNode } from "react"
 import type { Entry, Payment, Person, Transaction } from "../types/entry.types"
 import { sampleEntries, samplePayments } from "../data/sampleEntries"
 import { remaining } from "../utils/entry.utils"
+import { createPerson } from "~/lib/api"
 
 interface Profile {
   name: string
@@ -22,7 +23,7 @@ interface LedgerValue {
   payments: Payment[]
   transactions: Transaction[]
   profile: Profile
-  addFriend: (name: string) => Person
+  addFriend: (name: string) => Promise<Person>
   addEntry: (entry: Entry) => void
   markReturned: (entryId: string) => void
   updateProfile: (name: string) => void
@@ -36,8 +37,8 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
   const [transactions, setTransactions] = useState<Transaction[]>(initialTransactions)
   const [profile, setProfile] = useState<Profile>({ name: "Kristine" })
 
-  function addFriend(name: string) {
-    const person: Person = { id: crypto.randomUUID(), name }
+  async function addFriend(name: string) {
+    const person = await createPerson(name) // server generates the real UUID
     setFriends((list) => [...list, person])
     return person
   }
