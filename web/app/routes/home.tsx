@@ -38,11 +38,18 @@ export default function Home() {
         <AddRecordButton onClick={handleAdd} />
       </div>
 
-      <SummaryTotals entries={open} />
-      <DueReminders entries={open} />
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <SummaryTotals entries={open} />
+        <DueReminders entries={open} />
+      </div>
 
       <section className="space-y-3">
-        <h2 className="text-lg font-semibold text-black">Not yet settled</h2>
+        <div className="flex items-baseline justify-between gap-4">
+          <h2 className="text-lg font-semibold text-slate-900">Not yet settled</h2>
+          <span className="text-xs text-slate-500">
+            {visible.length} {visible.length === 1 ? "record" : "records"}
+          </span>
+        </div>
         <FilterTabs active={filter} onChange={setFilter} />
         {visible.length > 0 ? <EntryList entries={visible} /> : <EmptyState onAdd={handleAdd} />}
       </section>

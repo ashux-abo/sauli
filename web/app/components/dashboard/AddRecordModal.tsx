@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import { X } from "lucide-react"
 import type { Entry, Person } from "../../types/entry.types"
 import { EntryForm } from "./EntryForm"
 import { FriendPicker } from "./FriendPicker"
@@ -43,9 +44,7 @@ export function AddRecordModal({ friends, onAddFriend, onSave, onClose }: Props)
             aria-label="Close"
             className="-mr-1 rounded-full p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300"
           >
-            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="h-5 w-5">
-              <path d="M5 5l10 10M15 5 5 15" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-            </svg>
+            <X aria-hidden="true" className="h-5 w-5" strokeWidth={2} />
           </button>
         </header>
 
