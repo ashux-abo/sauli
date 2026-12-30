@@ -1,5 +1,6 @@
 import { useState } from "react"
 import type { Route } from "./+types/home"
+import type {Person} from "~/types/entry.types"
 import { sampleEntries, samplePayments } from "../data/sampleEntries"
 import { AddRecordButton } from "~/components/dashboard/AddRecordButton"
 import { DueReminders } from "~/components/dashboard/DueReminders"
@@ -8,6 +9,9 @@ import { EntryList } from "~/components/dashboard/EntryList"
 import { FilterTabs, type Filter } from "~/components/dashboard/FilterTabs"
 import { RecentPayments } from "~/components/dashboard/RecentPayments"
 import { SummaryTotals } from "~/components/dashboard/SummaryTotals"
+import { AddRecordModal } from "~/components/dashboard/AddRecordModal"
+import { EntryForm} from "~/components/dashboard/EntryForm"
+import {FriendPicker} from "~/components/dashboard/FriendPicker"
 
 export function meta({}: Route.MetaArgs) {
   return [
@@ -18,11 +22,14 @@ export function meta({}: Route.MetaArgs) {
 
 export default function Home() {
   const [filter, setFilter] = useState<Filter>("all")
+  const [entries, setEntries] = useState(sampleEntries)
+  const [friends, setFriends] = useState<Person[]>(() => sampleEntries.map((e) => e.person))
+  const [adding, setAdding] = useState(false)
 
   // hide fully paid records
-  const open = sampleEntries.filter((e) => e.balance_centavos !== 0)
+  const open = entries.filter((e) => e.balance_centavos !== 0)
   const visible = open.filter((e) => filter === "all" || e.direction === filter)
-  const handleAdd = () => console.log("TODO: open the add record form")
+  const handleAdd = () => setAdding(true)
 
   return (
     <div className="space-y-8 p-5">
@@ -41,6 +48,17 @@ export default function Home() {
       </section>
 
       <RecentPayments payments={samplePayments} />
+      {adding && (
+        <AddRecordModal
+          friends={friends}
+          onClose={() => setAdding(false)}
+          onAddFriend={(name) => setFriends((list) => [...list, { id: crypto.randomUUID(), name }])}
+          onSave={(entry) => {
+            setEntries((list) => [entry, ...list])
+            setAdding(false)
+          }}
+        />
+      )}
     </div>
   )
 }
