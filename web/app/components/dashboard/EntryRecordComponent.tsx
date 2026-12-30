@@ -5,9 +5,10 @@ import { PersonAvatar } from "./PersonAvatar"
 
 interface EntryRecordCardProps {
   entry: Entry
+  onReturn: () => void
 }
 
-export function EntryRecordCard({ entry }: EntryRecordCardProps) {
+export function EntryRecordCard({ entry, onReturn }: EntryRecordCardProps) {
   const owedToYou = entry.direction === "lent"
   const DirectionIcon = owedToYou ? ArrowUpRight : ArrowDownLeft
   const status = dueStatus(entry.due_date)
@@ -44,30 +45,49 @@ export function EntryRecordCard({ entry }: EntryRecordCardProps) {
         )}
       </div>
 
-      <div className="mt-auto flex items-center gap-2 border-t border-slate-100 pt-3 text-xs">
-        {meta ? (
-          <>
-            <span
-              className={
-                status === "overdue"
-                  ? "font-medium text-red-600"
-                  : status === "soon"
-                    ? "font-medium text-amber-700"
-                    : "text-slate-600"
-              }
-            >
-              {meta.relative}
-            </span>
-            <span aria-hidden="true" className="text-slate-300">
-              /
-            </span>
-            <span className="text-slate-500">
-              {meta.month.charAt(0) + meta.month.slice(1).toLowerCase()} {meta.day}
-            </span>
-          </>
-        ) : (
-          <span className="text-slate-400">No due date</span>
-        )}
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-slate-100 pt-3 text-xs">
+        <span className="flex min-w-0 items-center gap-2">
+          {meta ? (
+            <>
+              <span
+                className={
+                  status === "overdue"
+                    ? "font-medium text-red-600"
+                    : status === "soon"
+                      ? "font-medium text-amber-700"
+                      : "text-slate-600"
+                }
+              >
+                {meta.relative}
+              </span>
+              <span aria-hidden="true" className="text-slate-300">
+                /
+              </span>
+              <span className="text-slate-500">
+                {meta.month.charAt(0) + meta.month.slice(1).toLowerCase()} {meta.day}
+              </span>
+            </>
+          ) : (
+            <span className="text-slate-400">No due date</span>
+          )}
+        </span>
+
+        <button
+          type="button"
+          role="switch"
+          aria-checked={false}
+          aria-label={`Mark "${entry.note}" as returned`}
+          onClick={onReturn}
+          className="group inline-flex shrink-0 items-center gap-1.5 rounded-full py-0.5 text-xs font-medium text-slate-500 transition-colors hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 focus-visible:ring-offset-2"
+        >
+          <span
+            aria-hidden="true"
+            className="relative inline-flex h-4 w-7 items-center rounded-full bg-slate-200 transition-colors group-hover:bg-slate-300"
+          >
+            <span className="ml-0.5 h-3 w-3 rounded-full bg-white shadow-sm transition-transform duration-200 ease-out motion-safe:group-hover:translate-x-0.5" />
+          </span>
+          Returned
+        </button>
       </div>
     </article>
   )

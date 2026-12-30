@@ -1,5 +1,6 @@
 import { Outlet, NavLink } from 'react-router'
 import { House, LayoutDashboard, UserRound, type LucideIcon } from 'lucide-react'
+import { LedgerProvider } from '~/lib/ledger'
 
 const NAV_ITEMS: { to: string; label: string; icon: LucideIcon; end?: boolean }[] = [
   { to: '/', label: "Dashboard", icon: LayoutDashboard, end: true },
@@ -63,7 +64,11 @@ export default function AppShell() {
           </ul>
         </nav>
       </aside>
-      <main className='min-w-0 flex-1'><Outlet /></main>
+      <main className='min-w-0 flex-1'>
+        <LedgerProvider>
+          <Outlet />
+        </LedgerProvider>
+      </main>
     </div>
   )
 }
