@@ -17,7 +17,7 @@ export interface Entry {
   balance_centavos?: number | null // what is still unpaid
   due_date?: string | null // YYYY-MM-DD
   settled_at?: string | null // YYYY-MM-DD once returned or settled
-  returned_at?: string | null
+  
 }
 
 export interface Transaction {

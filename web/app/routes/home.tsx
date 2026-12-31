@@ -17,7 +17,7 @@ export function meta({}: Route.MetaArgs) {
 }
 
 export default function Home() {
-  const { entries, friends, addFriend, addEntry, markReturned } = useLedger()
+  const { entries, friends, addFriend, removeFriend, addEntry, markReturned } = useLedger()
   const [filter, setFilter] = useState<Filter>("all")
   const [adding, setAdding] = useState(false)
   const [returning, setReturning] = useState<Entry | null>(null)
@@ -59,6 +59,7 @@ export default function Home() {
           friends={friends}
           onClose={() => setAdding(false)}
           onAddFriend={addFriend}
+          onRemoveFriend={removeFriend}
           onSave={async (entry) => {
             await addEntry(entry)
             setAdding(false)
@@ -70,8 +71,8 @@ export default function Home() {
         <ReturnConfirmDialog
           entry={returning}
           onCancel={() => setReturning(null)}
-          onConfirm={() => {
-            markReturned(returning.id)
+          onConfirm={async () => {
+            await markReturned(returning.id)
             setReturning(null)
           }}
         />

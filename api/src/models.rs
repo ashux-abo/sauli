@@ -69,3 +69,15 @@ pub struct PaymentInput {
     pub amount_centavos: i64,
     pub note: Option<String>,
 }
+
+#[derive(Debug, Serialize, sqlx::FromRow)]
+pub struct PaymentWithDetails {
+    pub id: Uuid,
+    pub entry_id: Uuid,
+    pub person_id: Uuid,
+    pub person_name: String,
+    pub direction: String,
+    pub amount_centavos: i64,
+    pub note: Option<String>,
+    pub created_at: DateTime<Utc>,
+}

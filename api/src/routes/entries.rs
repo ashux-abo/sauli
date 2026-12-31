@@ -60,7 +60,10 @@ async fn list_all_entries(
     State(state): State<AppState>,
 ) -> Result<Json<Vec<Entry>>, ApiError> {
     let entries = sqlx::query_as::<_, Entry>(
-        "SELECT * FROM entries ORDER BY entry_date DESC",
+        "SELECT e.* FROM entries e
+         JOIN people p ON p.id = e.person_id
+         WHERE p.archived_at IS NULL
+         ORDER BY e.entry_date DESC",
     )
     .fetch_all(&state.db)
     .await

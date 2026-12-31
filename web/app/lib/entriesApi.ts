@@ -1,4 +1,5 @@
 import type { Entry, EntryType, LoanDirection, Person } from "../types/entry.types"
+import { request } from "./api"
 
 // POST /api/people/:id/entries accepts
 export interface EntryInput {
@@ -23,18 +24,6 @@ export interface ApiEntry {
   returned_at: string | null
 }
 
-async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
-  const res = await fetch(url, {
-    ...options,
-    headers: { "Content-Type": "application/json", ...options.headers },
-  })
-  if (!res.ok) {
-    const message = await res.text().catch(() => "")
-    throw new Error(message || `Request Failed. (${res.status})`)
-  }
-  return res.json() as Promise<T>
-}
-
 export function fetchEntries(personId: string) {
   return request<ApiEntry[]>(`/api/people/${personId}/entries`)
 }
@@ -47,6 +36,13 @@ export function createEntry(personId: string, input: EntryInput) {
   return request<ApiEntry>(`/api/people/${personId}/entries`, {
     method: "POST",
     body: JSON.stringify(input),
+  })
+}
+
+export function returnEntry(personId: string, entryId: string, returned = true) {
+  return request<ApiEntry>(`/api/people/${personId}/entries/${entryId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ returned }),
   })
 }
 

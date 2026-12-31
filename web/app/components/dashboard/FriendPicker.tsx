@@ -1,19 +1,23 @@
 import { useState } from "react"
+import { Trash2 } from "lucide-react"
 import type { Person } from "../../types/entry.types"
 import { PersonAvatar } from "./PersonAvatar"
+import { RemoveFriendDialog } from "./RemoveFriendDialog"
 
 interface Props {
   friends: Person[]
   selectedId?: string
   onSelect: (id: string) => void
   onAddFriend: (name: string) => Promise<Person>
+  onRemoveFriend: (personId: string) => Promise<void>
 }
 
-export function FriendPicker({ friends, selectedId, onSelect, onAddFriend }: Props) {
+export function FriendPicker({ friends, selectedId, onSelect, onAddFriend, onRemoveFriend }: Props) {
   const [name, setName] = useState("")
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [removing, setRemoving] = useState<Person | null>(null)
 
   async function add(e: React.FormEvent) {
     e.preventDefault()
@@ -58,7 +62,12 @@ export function FriendPicker({ friends, selectedId, onSelect, onAddFriend }: Pro
           {friends.map((f) => {
             const selected = f.id === selectedId
             return (
-              <li key={f.id}>
+              <li
+                key={f.id}
+                className={`group flex items-center gap-1 rounded-xl pr-1 transition-colors ${
+                  selected ? "bg-rose-50 ring-1 ring-inset ring-rose-200" : "hover:bg-slate-100"
+                }`}
+              >
                 <button
                   type="button"
                   aria-pressed={selected}
@@ -66,10 +75,8 @@ export function FriendPicker({ friends, selectedId, onSelect, onAddFriend }: Pro
                     onSelect(f.id)
                     setNotice(null)
                   }}
-                  className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 ${
-                    selected
-                      ? "bg-rose-50 font-medium text-rose-800 ring-1 ring-inset ring-rose-200"
-                      : "text-slate-700 hover:bg-slate-100"
+                  className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 ${
+                    selected ? "font-medium text-rose-800" : "text-slate-700"
                   }`}
                 >
                   <PersonAvatar name={f.name} size="sm" />
@@ -85,6 +92,15 @@ export function FriendPicker({ friends, selectedId, onSelect, onAddFriend }: Pro
                       />
                     </svg>
                   )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRemoving(f)}
+                  aria-label={`Remove ${f.name} from friends`}
+                  title={`Remove ${f.name}`}
+                  className="shrink-0 rounded-lg p-1.5 text-slate-400 opacity-0 transition-opacity hover:bg-rose-100 hover:text-rose-600 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 group-hover:opacity-100 group-focus-within:opacity-100 max-sm:opacity-100"
+                >
+                  <Trash2 aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2} />
                 </button>
               </li>
             )
@@ -122,6 +138,18 @@ export function FriendPicker({ friends, selectedId, onSelect, onAddFriend }: Pro
           </p>
         )}
       </form>
+
+      {removing && (
+        <RemoveFriendDialog
+          person={removing}
+          onCancel={() => setRemoving(null)}
+          onConfirm={async () => {
+            await onRemoveFriend(removing.id)
+            setRemoving(null)
+            setNotice(`${removing.name} was removed from your friends.`)
+          }}
+        />
+      )}
     </div>
   )
 }

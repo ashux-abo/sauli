@@ -1,6 +1,6 @@
 use crate::{
     db::AppState,
-    models::{Payment, PaymentInput},
+    models::{Payment, PaymentInput, PaymentWithDetails},
 };
 use axum::{
     Json, Router,
@@ -16,8 +16,31 @@ pub fn router() -> Router<AppState> {
     Router::new().route("/", get(list_payments).post(create_payment))
 }
 
+pub fn all_router() -> Router<AppState> {
+    Router::new().route("/", get(list_all_payments))
+}
+
 fn db_error(_: sqlx::Error) -> ApiError {
     (StatusCode::INTERNAL_SERVER_ERROR, "database error")
+}
+
+async fn list_all_payments(
+    State(state): State<AppState>,
+) -> Result<Json<Vec<PaymentWithDetails>>, ApiError> {
+    let payments = sqlx::query_as::<_, PaymentWithDetails>(
+        "SELECT p.id, p.entry_id, e.person_id, pe.name AS person_name, e.direction,
+                p.amount_centavos, p.note, p.created_at
+         FROM payments p
+         JOIN entries e ON e.id = p.entry_id
+         JOIN people pe ON pe.id = e.person_id
+         WHERE pe.archived_at IS NULL
+         ORDER BY p.created_at DESC",
+    )
+    .fetch_all(&state.db)
+    .await
+    .map_err(db_error)?;
+
+    Ok(Json(payments))
 }
 
 async fn list_payments(

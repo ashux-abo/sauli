@@ -1,23 +1,13 @@
-import { createContext, useContext, useState, useEffect, type ReactNode } from "react"
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react"
 import type { Entry, Payment, Person, Transaction } from "../types/entry.types"
-import { samplePayments } from "../data/sampleEntries"
-import { remaining } from "../utils/entry.utils"
-import { createPerson, fetchPeople } from "~/lib/api"
-import { createEntry, fetchAllEntries, mapEntry } from "~/lib/entriesApi"
+import { archivePerson, createPerson, fetchPeople } from "~/lib/api"
+import { createEntry, fetchAllEntries, mapEntry, returnEntry } from "~/lib/entriesApi"
+import { fetchAllPayments, mapPayment } from "~/lib/paymentsApi"
 import type { EntryInput } from "./entriesApi"
 
 interface Profile {
   name: string
 }
-
-const initialTransactions: Transaction[] = samplePayments.map((p) => ({
-  id: p.id,
-  kind: "payment",
-  person_name: p.person_name,
-  direction: p.direction,
-  amount_centavos: p.amount_centavos,
-  date: p.paid_at,
-}))
 
 interface LedgerValue {
   entries: Entry[]
@@ -26,8 +16,9 @@ interface LedgerValue {
   transactions: Transaction[]
   profile: Profile
   addFriend: (name: string) => Promise<Person>
+  removeFriend: (personId: string) => Promise<void>
   addEntry: (entry: Entry) => Promise<void>
-  markReturned: (entryId: string) => void
+  markReturned: (entryId: string) => Promise<void>
   updateProfile: (name: string) => void
 }
 
@@ -36,24 +27,36 @@ const LedgerContext = createContext<LedgerValue | null>(null)
 export function LedgerProvider({ children }: { children: ReactNode }) {
   const [entries, setEntries] = useState<Entry[]>([])
   const [friends, setFriends] = useState<Person[]>([])
-  const [transactions, setTransactions] = useState<Transaction[]>(initialTransactions)
+  const [payments, setPayments] = useState<Payment[]>([])
   const [profile, setProfile] = useState<Profile>({ name: "Kristine" })
 
   useEffect(() => {
     async function load() {
-      try {
-        const [people, apiEntries] = await Promise.all([fetchPeople(), fetchAllEntries()])
-        setFriends(people)
+      const [peopleRes, entriesRes, paymentsRes] = await Promise.allSettled([
+        fetchPeople(),
+        fetchAllEntries(),
+        fetchAllPayments(),
+      ])
 
+      if (peopleRes.status === "rejected") console.error(peopleRes.reason)
+      if (entriesRes.status === "rejected") console.error(entriesRes.reason)
+      if (paymentsRes.status === "rejected") console.error(paymentsRes.reason)
+
+      const people = peopleRes.status === "fulfilled" ? peopleRes.value : []
+      if (peopleRes.status === "fulfilled") setFriends(people)
+
+      if (entriesRes.status === "fulfilled") {
         const peopleById = new Map(people.map((p) => [p.id, p]))
         setEntries(
-          apiEntries.flatMap((a) => {
+          entriesRes.value.flatMap((a) => {
             const person = peopleById.get(a.person_id)
             return person ? [mapEntry(a, person)] : []
           }),
         )
-      } catch (err) {
-        console.error(err)
+      }
+
+      if (paymentsRes.status === "fulfilled") {
+        setPayments(paymentsRes.value.map(mapPayment))
       }
     }
 
@@ -64,6 +67,13 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
     const person = await createPerson(name) // server generates the real UUID
     setFriends((list) => [...list, person])
     return person
+  }
+
+  async function removeFriend(personId: string) {
+    await archivePerson(personId) // soft delete: sets archived_at in the database
+    setFriends((list) => list.filter((f) => f.id !== personId))
+    setEntries((list) => list.filter((e) => e.person.id !== personId))
+    setPayments((list) => list.filter((p) => p.person_id !== personId))
   }
 
   async function addEntry(entry: Entry) {
@@ -78,35 +88,38 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
     setEntries((list) => [mapEntry(created, entry.person), ...list])
   }
 
-  function markReturned(entryId: string) {
+  async function markReturned(entryId: string) {
     const entry = entries.find((e) => e.id === entryId)
     if (!entry || entry.settled_at) return
 
-    const today = new Date().toLocaleDateString("en-CA")
-    setEntries((list) =>
-      list.map((e) =>
-        e.id === entryId
-          ? {
-              ...e,
-              balance_centavos: e.amount_centavos != null ? 0 : e.balance_centavos,
-              settled_at: today,
-            }
-          : e,
-      ),
-    )
-    setTransactions((list) => [
-      {
-        id: crypto.randomUUID(),
-        kind: "return",
-        person_name: entry.person.name,
-        direction: entry.direction,
-        note: entry.note,
-        amount_centavos: entry.amount_centavos != null ? remaining(entry) : null,
-        date: today,
-      },
-      ...list,
-    ])
+    const updated = await returnEntry(entry.person.id, entry.id)
+    setEntries((list) => list.map((e) => (e.id === entryId ? mapEntry(updated, e.person) : e)))
   }
+
+  const transactions = useMemo<Transaction[]>(() => {
+    const returns: Transaction[] = entries
+      .filter((e) => e.settled_at != null)
+      .map((e) => ({
+        id: `return-${e.id}`,
+        kind: "return",
+        person_name: e.person.name,
+        direction: e.direction,
+        note: e.note,
+        amount_centavos: e.amount_centavos ?? null,
+        date: (e.settled_at as string).slice(0, 10),
+      }))
+
+    const paymentTx: Transaction[] = payments.map((p) => ({
+      id: `payment-${p.id}`,
+      kind: "payment",
+      person_name: p.person_name,
+      direction: p.direction,
+      amount_centavos: p.amount_centavos,
+      date: p.paid_at,
+    }))
+
+    return [...returns, ...paymentTx].sort((a, b) => b.date.localeCompare(a.date))
+  }, [entries, payments])
 
   function updateProfile(name: string) {
     setProfile({ name })
@@ -117,10 +130,11 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       value={{
         entries,
         friends,
-        payments: samplePayments,
+        payments,
         transactions,
         profile,
         addFriend,
+        removeFriend,
         addEntry,
         markReturned,
         updateProfile,

@@ -7,11 +7,12 @@ import { FriendPicker } from "./FriendPicker"
 interface Props {
   friends: Person[]
   onAddFriend: (name: string) => Promise<Person>
+  onRemoveFriend: (personId: string) => Promise<void>
   onSave: (entry: Entry) => Promise<void>
   onClose: () => void
 }
 
-export function AddRecordModal({ friends, onAddFriend, onSave, onClose }: Props) {
+export function AddRecordModal({ friends, onAddFriend, onRemoveFriend, onSave, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const [selectedId, setSelectedId] = useState<string>()
   const selected = friends.find((f) => f.id === selectedId)
@@ -55,6 +56,7 @@ export function AddRecordModal({ friends, onAddFriend, onSave, onClose }: Props)
               selectedId={selectedId}
               onSelect={setSelectedId}
               onAddFriend={onAddFriend}
+              onRemoveFriend={onRemoveFriend}
             />
           </aside>
 
