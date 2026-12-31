@@ -4,6 +4,19 @@ use serde::Serialize;
 use uuid::Uuid;
 
 #[derive(Debug, Serialize, sqlx::FromRow)]
+pub struct User {
+    pub id: Uuid,
+    pub email: String,
+    pub created_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct AuthInput {
+    pub email: String,
+    pub password: String,
+}
+
+#[derive(Debug, Serialize, sqlx::FromRow)]
 pub struct People {
     pub id: Uuid,
     pub name: String,

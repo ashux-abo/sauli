@@ -1,4 +1,5 @@
 use crate::{
+    auth::AuthUser,
     db::AppState,
     models::{Payment, PaymentInput, PaymentWithDetails},
 };
@@ -26,6 +27,7 @@ fn db_error(_: sqlx::Error) -> ApiError {
 
 async fn list_all_payments(
     State(state): State<AppState>,
+    user: AuthUser,
 ) -> Result<Json<Vec<PaymentWithDetails>>, ApiError> {
     let payments = sqlx::query_as::<_, PaymentWithDetails>(
         "SELECT p.id, p.entry_id, e.person_id, pe.name AS person_name, e.direction,
@@ -33,9 +35,10 @@ async fn list_all_payments(
          FROM payments p
          JOIN entries e ON e.id = p.entry_id
          JOIN people pe ON pe.id = e.person_id
-         WHERE pe.archived_at IS NULL
+         WHERE pe.archived_at IS NULL AND pe.user_id = $1
          ORDER BY p.created_at DESC",
     )
+    .bind(user.id)
     .fetch_all(&state.db)
     .await
     .map_err(db_error)?;
@@ -45,16 +48,19 @@ async fn list_all_payments(
 
 async fn list_payments(
     State(state): State<AppState>,
+    user: AuthUser,
     Path((person_id, entry_id)): Path<(Uuid, Uuid)>,
 ) -> Result<Json<Vec<Payment>>, ApiError> {
     let payments = sqlx::query_as::<_, Payment>(
         "SELECT p.* FROM payments p
          JOIN entries e ON e.id = p.entry_id
-         WHERE e.id = $1 AND e.person_id = $2
+         JOIN people pe ON pe.id = e.person_id
+         WHERE e.id = $1 AND e.person_id = $2 AND pe.user_id = $3
          ORDER BY p.created_at",
     )
     .bind(entry_id)
     .bind(person_id)
+    .bind(user.id)
     .fetch_all(&state.db)
     .await
     .map_err(db_error)?;
@@ -64,6 +70,7 @@ async fn list_payments(
 
 async fn create_payment(
     State(state): State<AppState>,
+    user: AuthUser,
     Path((person_id, entry_id)): Path<(Uuid, Uuid)>,
     Json(input): Json<PaymentInput>,
 ) -> Result<(StatusCode, Json<Payment>), ApiError> {
@@ -74,12 +81,14 @@ async fn create_payment(
     let mut tx = state.db.begin().await.map_err(db_error)?;
 
     let total = sqlx::query_scalar::<_, Option<i64>>(
-        "SELECT amount_centavos FROM entries
-         WHERE id = $1 AND person_id = $2
-         FOR UPDATE",
+        "SELECT e.amount_centavos FROM entries e
+         JOIN people p ON p.id = e.person_id
+         WHERE e.id = $1 AND e.person_id = $2 AND p.user_id = $3
+         FOR UPDATE OF e",
     )
     .bind(entry_id)
     .bind(person_id)
+    .bind(user.id)
     .fetch_optional(&mut *tx)
     .await
     .map_err(db_error)?

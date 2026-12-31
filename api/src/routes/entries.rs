@@ -1,4 +1,5 @@
 use crate::{
+    auth::AuthUser,
     db::AppState,
     models::{Entry, EntryInput, EntryPatch},
 };
@@ -41,14 +42,32 @@ fn validate(input: &EntryInput) -> Result<(), ApiError> {
     Ok(())
 }
 
+async fn owns_person(state: &AppState, person_id: Uuid, user_id: Uuid) -> Result<bool, ApiError> {
+    let exists = sqlx::query_scalar::<_, bool>(
+        "SELECT EXISTS(SELECT 1 FROM people WHERE id = $1 AND user_id = $2)",
+    )
+    .bind(person_id)
+    .bind(user_id)
+    .fetch_one(&state.db)
+    .await
+    .map_err(db_error)?;
+
+    Ok(exists)
+}
+
 async fn list_entries(
     State(state): State<AppState>,
+    user: AuthUser,
     Path(person_id): Path<Uuid>,
 ) -> Result<Json<Vec<Entry>>, ApiError> {
     let entries = sqlx::query_as::<_, Entry>(
-        "SELECT * FROM entries WHERE person_id = $1 ORDER BY entry_date DESC",
+        "SELECT e.* FROM entries e
+         JOIN people p ON p.id = e.person_id
+         WHERE e.person_id = $1 AND p.user_id = $2
+         ORDER BY e.entry_date DESC",
     )
     .bind(person_id)
+    .bind(user.id)
     .fetch_all(&state.db)
     .await
     .map_err(db_error)?;
@@ -58,13 +77,15 @@ async fn list_entries(
 
 async fn list_all_entries(
     State(state): State<AppState>,
+    user: AuthUser,
 ) -> Result<Json<Vec<Entry>>, ApiError> {
     let entries = sqlx::query_as::<_, Entry>(
         "SELECT e.* FROM entries e
          JOIN people p ON p.id = e.person_id
-         WHERE p.archived_at IS NULL
+         WHERE p.archived_at IS NULL AND p.user_id = $1
          ORDER BY e.entry_date DESC",
     )
+    .bind(user.id)
     .fetch_all(&state.db)
     .await
     .map_err(db_error)?;
@@ -74,10 +95,15 @@ async fn list_all_entries(
 
 async fn create_entries(
     State(state): State<AppState>,
+    user: AuthUser,
     Path(person_id): Path<Uuid>,
     Json(input): Json<EntryInput>,
 ) -> Result<(StatusCode, Json<Entry>), ApiError> {
     validate(&input)?;
+
+    if !owns_person(&state, person_id, user.id).await? {
+        return Err((StatusCode::NOT_FOUND, "Person not found."));
+    }
 
     let entry = sqlx::query_as::<_, Entry>(include_str!("../sql/insert_entry.sql"))
         .bind(Uuid::new_v4())
@@ -103,22 +129,28 @@ async fn create_entries(
 
 async fn get_entries_by_id(
     State(state): State<AppState>,
+    user: AuthUser,
     Path((person_id, id)): Path<(Uuid, Uuid)>,
 ) -> Result<Json<Entry>, ApiError> {
-    let entry =
-        sqlx::query_as::<_, Entry>("SELECT * FROM entries WHERE id = $1 AND person_id = $2")
-            .bind(id)
-            .bind(person_id)
-            .fetch_optional(&state.db)
-            .await
-            .map_err(db_error)?
-            .ok_or((StatusCode::NOT_FOUND, "entry not found"))?;
+    let entry = sqlx::query_as::<_, Entry>(
+        "SELECT e.* FROM entries e
+         JOIN people p ON p.id = e.person_id
+         WHERE e.id = $1 AND e.person_id = $2 AND p.user_id = $3",
+    )
+    .bind(id)
+    .bind(person_id)
+    .bind(user.id)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(db_error)?
+    .ok_or((StatusCode::NOT_FOUND, "entry not found"))?;
 
     Ok(Json(entry))
 }
 
 async fn update_entries(
     State(state): State<AppState>,
+    user: AuthUser,
     Path((person_id, id)): Path<(Uuid, Uuid)>,
     Json(input): Json<EntryInput>,
 ) -> Result<Json<Entry>, ApiError> {
@@ -129,6 +161,7 @@ async fn update_entries(
          SET direction = $1, type = $2, amount_centavos = $3,
              note = $4, entry_date = $5, due_date = $6
          WHERE id = $7 AND person_id = $8
+           AND EXISTS (SELECT 1 FROM people WHERE id = $8 AND user_id = $9)
          RETURNING *",
     )
     .bind(input.direction)
@@ -139,6 +172,7 @@ async fn update_entries(
     .bind(input.due_date)
     .bind(id)
     .bind(person_id)
+    .bind(user.id)
     .fetch_optional(&state.db)
     .await
     .map_err(db_error)?
@@ -149,6 +183,7 @@ async fn update_entries(
 
 async fn patch_entry(
     State(state): State<AppState>,
+    user: AuthUser,
     Path((person_id, id)): Path<(Uuid, Uuid)>,
     Json(input): Json<EntryPatch>,
 ) -> Result<Json<Entry>, ApiError> {
@@ -162,10 +197,13 @@ async fn patch_entry(
 
     let current = sqlx::query_scalar::<_, Option<i64>>(
         "SELECT amount_centavos FROM entries
-         WHERE id = $1 AND person_id = $2 FOR UPDATE",
+         WHERE id = $1 AND person_id = $2
+           AND EXISTS (SELECT 1 FROM people WHERE id = $2 AND user_id = $3)
+         FOR UPDATE",
     )
     .bind(id)
     .bind(person_id)
+    .bind(user.id)
     .fetch_optional(&mut *tx)
     .await
     .map_err(|e| {

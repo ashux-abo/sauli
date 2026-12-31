@@ -7,6 +7,7 @@ use axum::Router;
 
 pub fn create_router() -> Router<AppState> {
     Router::new()
+        .nest("/api/auth", crate::auth::router()) // auth.rs
         .nest("/api/people", people::router()) // people.rs
         .nest("/api/entries", entries::all_router()) // entries.rs (all entries)
         .nest("/api/payments", payments::all_router()) // payments.rs (all payments)

@@ -1,4 +1,5 @@
 use crate::{
+    auth::AuthUser,
     db::AppState,
     models::{People, PeopleInput, PeoplePatch},
 };
@@ -9,6 +10,8 @@ use axum::{
     routing::get,
 };
 use uuid::Uuid;
+
+type ApiError = (StatusCode, &'static str);
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -21,12 +24,14 @@ pub fn router() -> Router<AppState> {
 
 async fn list_people(
     State(state): State<AppState>,
-) -> Result<Json<Vec<People>>, (StatusCode, &'static str)> {
+    user: AuthUser,
+) -> Result<Json<Vec<People>>, ApiError> {
     let result = sqlx::query_as::<_, People>(
         "SELECT id, name, share_token, archived_at FROM people
-        WHERE archived_at IS NULL
-        ORDER BY name",
+         WHERE archived_at IS NULL AND user_id = $1
+         ORDER BY name",
     )
+    .bind(user.id)
     .fetch_all(&state.db)
     .await
     .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "Database error."))?;
@@ -36,12 +41,15 @@ async fn list_people(
 
 async fn get_people(
     State(state): State<AppState>,
+    user: AuthUser,
     Path(id): Path<Uuid>,
-) -> Result<Json<People>, (StatusCode, &'static str)> {
+) -> Result<Json<People>, ApiError> {
     let person = sqlx::query_as::<_, People>(
-        "SELECT id, name, share_token, archived_at FROM people WHERE id = $1",
+        "SELECT id, name, share_token, archived_at FROM people
+         WHERE id = $1 AND user_id = $2",
     )
     .bind(id)
+    .bind(user.id)
     .fetch_optional(&state.db)
     .await
     .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "Database Error"))?
@@ -52,8 +60,9 @@ async fn get_people(
 
 async fn create_people(
     State(state): State<AppState>,
+    user: AuthUser,
     Json(people): Json<PeopleInput>,
-) -> Result<(StatusCode, Json<People>), (StatusCode, &'static str)> {
+) -> Result<(StatusCode, Json<People>), ApiError> {
     let name = people.name.trim();
 
     if name.is_empty() {
@@ -61,10 +70,11 @@ async fn create_people(
     }
 
     let person = sqlx::query_as::<_, People>(
-        "INSERT INTO people (name) VALUES ($1)
-        RETURNING id, name, share_token, archived_at",
+        "INSERT INTO people (name, user_id) VALUES ($1, $2)
+         RETURNING id, name, share_token, archived_at",
     )
     .bind(name)
+    .bind(user.id)
     .fetch_one(&state.db)
     .await
     .map_err(|e| {
@@ -77,18 +87,20 @@ async fn create_people(
 
 async fn update_people(
     State(state): State<AppState>,
+    user: AuthUser,
     Path(id): Path<Uuid>,
     Json(people): Json<PeopleInput>,
-) -> Result<&'static str, (StatusCode, &'static str)> {
+) -> Result<&'static str, ApiError> {
     let name = people.name.trim();
 
     if name.is_empty() {
         return Err((StatusCode::BAD_REQUEST, "Name cannot be blank."));
     }
 
-    let result = sqlx::query("UPDATE people SET name = $1 WHERE id = $2")
+    let result = sqlx::query("UPDATE people SET name = $1 WHERE id = $2 AND user_id = $3")
         .bind(name)
         .bind(id)
+        .bind(user.id)
         .execute(&state.db)
         .await
         .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "Database error"))?;
@@ -102,9 +114,10 @@ async fn update_people(
 
 async fn patch_people(
     State(state): State<AppState>,
+    user: AuthUser,
     Path(id): Path<Uuid>,
     Json(input): Json<PeoplePatch>,
-) -> Result<Json<People>, (StatusCode, &'static str)> {
+) -> Result<Json<People>, ApiError> {
     let name = input.name.as_deref().map(str::trim);
 
     if name == Some("") {
@@ -115,6 +128,7 @@ async fn patch_people(
         .bind(name)
         .bind(input.archived)
         .bind(id)
+        .bind(user.id)
         .fetch_optional(&state.db)
         .await
         .map_err(|e| {
