@@ -1,6 +1,6 @@
 use crate::{
     db::AppState,
-    models::{AuthInput, User},
+    models::{LoginInput, RegisterInput, UpdateAccountInput, User},
 };
 use argon2::{
     Argon2,
@@ -29,18 +29,20 @@ pub fn router() -> Router<AppState> {
         .route("/register", post(register))
         .route("/login", post(login))
         .route("/logout", post(logout))
-        .route("/me", get(me))
+        .route("/me", get(me).patch(update_me))
 }
 
 #[derive(Debug, serde::Serialize, FromRow)]
 pub struct AuthUser {
     pub id: Uuid,
+    pub username: String,
     pub email: String,
 }
 
 #[derive(Debug, FromRow)]
 struct UserWithHash {
     id: Uuid,
+    username: String,
     email: String,
     password_hash: String,
     created_at: chrono::DateTime<Utc>,
@@ -48,6 +50,10 @@ struct UserWithHash {
 
 fn db_error(_: sqlx::Error) -> ApiError {
     (StatusCode::INTERNAL_SERVER_ERROR, "Database error.")
+}
+
+fn is_unique_violation(error: &sqlx::Error) -> bool {
+    matches!(error, sqlx::Error::Database(db_error) if db_error.is_unique_violation())
 }
 
 fn hash_token(token: &str) -> String {
@@ -60,6 +66,13 @@ fn hash_password(password: &str) -> Result<String, String> {
         .hash_password(password.as_bytes(), &salt)
         .map(|hash| hash.to_string())
         .map_err(|_| "Could not hash password.".to_string())
+}
+
+async fn hash_password_async(password: String) -> Result<String, ApiError> {
+    tokio::task::spawn_blocking(move || hash_password(&password))
+        .await
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "Could not hash password."))?
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "Could not hash password."))
 }
 
 fn verify_password(password: &str, hash: &str) -> bool {
@@ -82,6 +95,41 @@ fn valid_email(email: &str) -> bool {
         return false;
     };
     !local.is_empty() && domain.contains('.') && !domain.starts_with('.') && !domain.ends_with('.')
+}
+
+fn validate_username(raw: &str) -> Result<String, ApiError> {
+    let username = raw.trim();
+    if username.is_empty() {
+        return Err((StatusCode::BAD_REQUEST, "Username is required."));
+    }
+    if username.chars().count() > 50 {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "Username must be 50 characters or fewer.",
+        ));
+    }
+    Ok(username.to_string())
+}
+
+fn validate_email(raw: &str) -> Result<String, ApiError> {
+    let email = normalize_email(raw);
+    if email.is_empty() {
+        return Err((StatusCode::BAD_REQUEST, "Email is required."));
+    }
+    if !valid_email(&email) {
+        return Err((StatusCode::BAD_REQUEST, "Enter a valid email address."));
+    }
+    Ok(email)
+}
+
+fn validate_password(password: &str) -> Result<(), ApiError> {
+    if password.len() < 8 {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "Password must be at least 8 characters.",
+        ));
+    }
+    Ok(())
 }
 
 fn cookie_secure() -> bool {
@@ -163,7 +211,7 @@ impl FromRequestParts<AppState> for AuthUser {
             .ok_or((StatusCode::UNAUTHORIZED, "Please sign in to continue."))?;
 
         let user = sqlx::query_as::<_, AuthUser>(
-            "SELECT u.id, u.email
+            "SELECT u.id, u.username, u.email
              FROM sessions s
              JOIN users u ON u.id = s.user_id
              WHERE s.token_hash = $1 AND s.expires_at > now()",
@@ -180,21 +228,11 @@ impl FromRequestParts<AppState> for AuthUser {
 
 async fn register(
     axum::extract::State(state): axum::extract::State<AppState>,
-    Json(input): Json<AuthInput>,
+    Json(input): Json<RegisterInput>,
 ) -> Result<Response, ApiError> {
-    let email = normalize_email(&input.email);
-    if email.is_empty() {
-        return Err((StatusCode::BAD_REQUEST, "Email is required."));
-    }
-    if !valid_email(&email) {
-        return Err((StatusCode::BAD_REQUEST, "Enter a valid email address."));
-    }
-    if input.password.len() < 8 {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            "Password must be at least 8 characters.",
-        ));
-    }
+    let username = validate_username(&input.username)?;
+    let email = validate_email(&input.email)?;
+    validate_password(&input.password)?;
 
     let exists = sqlx::query_scalar::<_, bool>("SELECT EXISTS(SELECT 1 FROM users WHERE email = $1)")
         .bind(&email)
@@ -208,21 +246,27 @@ async fn register(
         ));
     }
 
-    let password = input.password.clone();
-    let password_hash = tokio::task::spawn_blocking(move || hash_password(&password))
-        .await
-        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "Could not hash password."))?
-        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "Could not hash password."))?;
+    let password_hash = hash_password_async(input.password).await?;
 
     let user = sqlx::query_as::<_, User>(
-        "INSERT INTO users (email, password_hash) VALUES ($1, $2)
-         RETURNING id, email, created_at",
+        "INSERT INTO users (username, email, password_hash) VALUES ($1, $2, $3)
+         RETURNING id, username, email, created_at",
     )
+    .bind(&username)
     .bind(&email)
     .bind(&password_hash)
     .fetch_one(&state.db)
     .await
-    .map_err(db_error)?;
+    .map_err(|error| {
+        if is_unique_violation(&error) {
+            (
+                StatusCode::CONFLICT,
+                "An account with this email already exists.",
+            )
+        } else {
+            db_error(error)
+        }
+    })?;
 
     let token = create_session(&state, user.id).await?;
     let cookie = session_cookie(&token);
@@ -231,12 +275,12 @@ async fn register(
 
 async fn login(
     axum::extract::State(state): axum::extract::State<AppState>,
-    Json(input): Json<AuthInput>,
+    Json(input): Json<LoginInput>,
 ) -> Result<Response, ApiError> {
     let email = normalize_email(&input.email);
 
     let user = sqlx::query_as::<_, UserWithHash>(
-        "SELECT id, email, password_hash, created_at FROM users WHERE email = $1",
+        "SELECT id, username, email, password_hash, created_at FROM users WHERE email = $1",
     )
     .bind(&email)
     .fetch_optional(&state.db)
@@ -261,6 +305,7 @@ async fn login(
     let cookie = session_cookie(&token);
     let body = User {
         id: user.id,
+        username: user.username,
         email: user.email,
         created_at: user.created_at,
     };
@@ -289,4 +334,78 @@ async fn logout(
 
 async fn me(user: AuthUser) -> Json<AuthUser> {
     Json(user)
+}
+
+async fn update_me(
+    axum::extract::State(state): axum::extract::State<AppState>,
+    user: AuthUser,
+    Json(input): Json<UpdateAccountInput>,
+) -> Result<Json<User>, ApiError> {
+    let current = sqlx::query_as::<_, UserWithHash>(
+        "SELECT id, username, email, password_hash, created_at FROM users WHERE id = $1",
+    )
+    .bind(user.id)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(db_error)?
+    .ok_or((StatusCode::UNAUTHORIZED, "Please sign in to continue."))?;
+
+    let username = match input.username {
+        Some(raw) => validate_username(&raw)?,
+        None => current.username.clone(),
+    };
+    let email = match input.email {
+        Some(raw) => validate_email(&raw)?,
+        None => current.email.clone(),
+    };
+
+    if email != current.email {
+        let exists = sqlx::query_scalar::<_, bool>(
+            "SELECT EXISTS(SELECT 1 FROM users WHERE email = $1 AND id <> $2)",
+        )
+        .bind(&email)
+        .bind(user.id)
+        .fetch_one(&state.db)
+        .await
+        .map_err(db_error)?;
+        if exists {
+            return Err((
+                StatusCode::CONFLICT,
+                "An account with this email already exists.",
+            ));
+        }
+    }
+
+    let password_hash = match input.password {
+        Some(password) => {
+            validate_password(&password)?;
+            hash_password_async(password).await?
+        }
+        None => current.password_hash.clone(),
+    };
+
+    let updated = sqlx::query_as::<_, User>(
+        "UPDATE users
+         SET username = $1, email = $2, password_hash = $3
+         WHERE id = $4
+         RETURNING id, username, email, created_at",
+    )
+    .bind(&username)
+    .bind(&email)
+    .bind(&password_hash)
+    .bind(user.id)
+    .fetch_one(&state.db)
+    .await
+    .map_err(|error| {
+        if is_unique_violation(&error) {
+            (
+                StatusCode::CONFLICT,
+                "An account with this email already exists.",
+            )
+        } else {
+            db_error(error)
+        }
+    })?;
+
+    Ok(Json(updated))
 }

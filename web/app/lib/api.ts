@@ -1,7 +1,11 @@
 import type { Person } from "../types/entry.types"
 
 export async function request<T>(url: string, options: RequestInit = {}): Promise<T>{
-  const res = await fetch(url, { ...options, headers: { "Content-Type": "application/json", ...options.headers } })
+  const res = await fetch(url, {
+    credentials: "include",
+    ...options,
+    headers: { "Content-Type": "application/json", ...options.headers },
+  })
   if (!res.ok) {
     const message = await res.text().catch(() => "")
     throw new Error(message || `Request Failed (${res.status})`)

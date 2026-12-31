@@ -5,21 +5,15 @@ import { createEntry, fetchAllEntries, mapEntry, returnEntry } from "~/lib/entri
 import { fetchAllPayments, mapPayment } from "~/lib/paymentsApi"
 import type { EntryInput } from "./entriesApi"
 
-interface Profile {
-  name: string
-}
-
 interface LedgerValue {
   entries: Entry[]
   friends: Person[]
   payments: Payment[]
   transactions: Transaction[]
-  profile: Profile
   addFriend: (name: string) => Promise<Person>
   removeFriend: (personId: string) => Promise<void>
   addEntry: (entry: Entry) => Promise<void>
   markReturned: (entryId: string) => Promise<void>
-  updateProfile: (name: string) => void
 }
 
 const LedgerContext = createContext<LedgerValue | null>(null)
@@ -28,7 +22,6 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
   const [entries, setEntries] = useState<Entry[]>([])
   const [friends, setFriends] = useState<Person[]>([])
   const [payments, setPayments] = useState<Payment[]>([])
-  const [profile, setProfile] = useState<Profile>({ name: "Kristine" })
 
   useEffect(() => {
     async function load() {
@@ -121,10 +114,6 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
     return [...returns, ...paymentTx].sort((a, b) => b.date.localeCompare(a.date))
   }, [entries, payments])
 
-  function updateProfile(name: string) {
-    setProfile({ name })
-  }
-
   return (
     <LedgerContext.Provider
       value={{
@@ -132,12 +121,10 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
         friends,
         payments,
         transactions,
-        profile,
         addFriend,
         removeFriend,
         addEntry,
         markReturned,
-        updateProfile,
       }}
     >
       {children}

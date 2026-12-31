@@ -1,17 +1,33 @@
 import { useEffect, useRef } from "react"
 import { PersonAvatar } from "../dashboard/PersonAvatar"
 
+export interface ProfileSavedChanges {
+  username: boolean
+  email: boolean
+  password: boolean
+}
+
 interface ProfileSavedDialogProps {
   name: string
+  changes: ProfileSavedChanges
   onClose: () => void
 }
 
-export function ProfileSavedDialog({ name, onClose }: ProfileSavedDialogProps) {
+export function ProfileSavedDialog({ name, changes, onClose }: ProfileSavedDialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
     ref.current?.showModal()
   }, [])
+
+  const credentialMessage =
+    changes.email && changes.password
+      ? "Your email and password have been updated."
+      : changes.email
+        ? "Your email address has been updated."
+        : changes.password
+          ? "Your password has been updated."
+          : null
 
   return (
     <dialog
@@ -30,12 +46,24 @@ export function ProfileSavedDialog({ name, onClose }: ProfileSavedDialogProps) {
             <h2 id="profile-saved-title" className="text-base font-semibold text-slate-900">
               Profile saved
             </h2>
-            <p className="truncate text-sm text-slate-500">Your name is now {name}.</p>
+            <p className="truncate text-sm text-slate-500">
+              {changes.username ? `Your username is now ${name}.` : "Your account details are up to date."}
+            </p>
           </div>
         </div>
-        <p className="mt-4 text-sm text-slate-600">
-          Your dashboard greeting and avatar have been updated to match.
-        </p>
+
+        {changes.username && (
+          <p className="mt-4 text-sm text-slate-600">
+            Your dashboard greeting and avatar have been updated to match.
+          </p>
+        )}
+        {credentialMessage && <p className="mt-3 text-sm text-slate-600">{credentialMessage}</p>}
+        {(changes.email || changes.password) && (
+          <p className="mt-1.5 text-xs text-slate-500">
+            Use your new details the next time you sign in.
+          </p>
+        )}
+
         <div className="mt-6 flex justify-end">
           <button
             type="button"
