@@ -16,6 +16,8 @@ Sauli gives you one place to write it down, so you can check what you lent, what
 - **Manage friends** — add people as you create a record, and remove them from your friend list with a confirmation dialog.
 - **Mark records as returned** — confirm a return and the record leaves your open list, while staying saved in the database.
 - **Transaction logs** — Profile keeps a history of money and items returned, plus payments recorded in the database.
+- **Three-step onboarding** — after creating an account, choose what Sauli should call you and get a quick tour before opening the dashboard.
+- **Private account details** — email and password are masked on Profile, and revealing your email requires typing a confirmation phrase.
 - **Stored in PostgreSQL** — people, entries, returns, and payments persist even after you refresh or come back later.
 
 ## Screenshots
@@ -136,6 +138,10 @@ npm run dev
 ```
 
 The first line opens the web app folder. The second line downloads the packages it needs. The third line starts the app. Open the link shown in your terminal, usually http://localhost:5173.
+
+## Credits
+
+Onboarding illustrations are from [Open Doodles](https://www.opendoodles.com/) by [Pablo Stanley](https://pablostanley.com/), released under CC0 1.0. See [`web/public/illustrations/LICENSE.md`](web/public/illustrations/LICENSE.md).
 
 ## License
 
