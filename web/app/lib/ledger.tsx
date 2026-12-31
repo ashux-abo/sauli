@@ -3,6 +3,8 @@ import type { Entry, Payment, Person, Transaction } from "../types/entry.types"
 import { sampleEntries, samplePayments } from "../data/sampleEntries"
 import { remaining } from "../utils/entry.utils"
 import { createPerson, fetchPeople } from "~/lib/api"
+import {createEntry, fetchEntries} from "~/lib/entriesApi"
+import type { EntryInput } from "./entriesApi"
 
 interface Profile {
   name: string
@@ -24,7 +26,7 @@ interface LedgerValue {
   transactions: Transaction[]
   profile: Profile
   addFriend: (name: string) => Promise<Person>
-  addEntry: (entry: Entry) => void
+  addEntry: (entry: Entry) => Promise<void>,
   markReturned: (entryId: string) => void
   updateProfile: (name: string) => void
 }
@@ -50,8 +52,30 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
     return person
   }
 
-  function addEntry(entry: Entry) {
-    setEntries((list) => [entry, ...list])
+  async function addEntry(entry: Entry) {
+
+    const payload: EntryInput = {
+      direction: entry.direction,
+      type: entry.entry_type,
+      amount_centavos: entry.amount_centavos ?? null,
+      note: entry.note,
+      due_date: entry.due_date ?? null,
+    }
+    const created = await createEntry(entry.person.id, payload)
+
+    const saved: Entry = {
+      id: created.id,
+      person: entry.person,
+      note: created.note,
+      entry_type: created.type,
+      direction: created.direction,
+      amount_centavos: created.amount_centavos,
+      balance_centavos: created.amount_centavos,
+      due_date: created.due_date,
+      settled_at: entry.returned_at,
+    }
+    setEntries((list) => [saved, ...list])
+
   }
 
   function markReturned(entryId: string) {
