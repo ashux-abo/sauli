@@ -59,8 +59,8 @@ export default function Home() {
           friends={friends}
           onClose={() => setAdding(false)}
           onAddFriend={addFriend}
-          onSave={(entry) => {
-            addEntry(entry)
+          onSave={async (entry) => {
+            await addEntry(entry)
             setAdding(false)
           }}
         />

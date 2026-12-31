@@ -23,6 +23,10 @@ pub fn router() -> Router<AppState> {
         )
 }
 
+pub fn all_router() -> Router<AppState> {
+    Router::new().route("/", get(list_all_entries))
+}
+
 fn db_error(_: sqlx::Error) -> ApiError {
     (StatusCode::INTERNAL_SERVER_ERROR, "database error")
 }
@@ -45,6 +49,19 @@ async fn list_entries(
         "SELECT * FROM entries WHERE person_id = $1 ORDER BY entry_date DESC",
     )
     .bind(person_id)
+    .fetch_all(&state.db)
+    .await
+    .map_err(db_error)?;
+
+    Ok(Json(entries))
+}
+
+async fn list_all_entries(
+    State(state): State<AppState>,
+) -> Result<Json<Vec<Entry>>, ApiError> {
+    let entries = sqlx::query_as::<_, Entry>(
+        "SELECT * FROM entries ORDER BY entry_date DESC",
+    )
     .fetch_all(&state.db)
     .await
     .map_err(db_error)?;

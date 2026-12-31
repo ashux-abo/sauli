@@ -15,7 +15,7 @@ const DIRECTIONS: { value: LoanDirection; title: string; hint: string }[] = [
 
 interface EntryFormProps {
   person?: Person
-  onSave: (entry: Entry) => void
+  onSave: (entry: Entry) => Promise<void>
   onCancel: () => void
 }
 
@@ -31,10 +31,12 @@ export function EntryForm({ person, onSave, onCancel }: EntryFormProps) {
   const [note, setNote] = useState("")
   const [due, setDue] = useState("")
   const [errors, setErrors] = useState<FormErrors>({})
+  const [saving, setSaving] = useState(false)
+  const [submitError, setSubmitError] = useState<string | null>(null)
 
-  function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent) {
     e.preventDefault()
-    if (!person) return
+    if (!person || saving) return
 
     const nextErrors: FormErrors = {}
     const trimmedNote = note.trim()
@@ -52,16 +54,24 @@ export function EntryForm({ person, onSave, onCancel }: EntryFormProps) {
     if (Object.keys(nextErrors).length > 0) return
 
     const centavos = type === "money" ? Math.round(amountValue * 100) : null
-    onSave({
-      id: crypto.randomUUID(),
-      person,
-      direction,
-      entry_type: type,
-      note: trimmedNote,
-      amount_centavos: centavos,
-      balance_centavos: centavos,
-      due_date: due || null,
-    })
+    setSaving(true)
+    setSubmitError(null)
+    try {
+      await onSave({
+        id: crypto.randomUUID(),
+        person,
+        direction,
+        entry_type: type,
+        note: trimmedNote,
+        amount_centavos: centavos,
+        balance_centavos: centavos,
+        due_date: due || null,
+      })
+    } catch {
+      setSubmitError("We couldn't save that record. Check your connection and try again.")
+    } finally {
+      setSaving(false)
+    }
   }
 
   if (!person) return null
@@ -215,6 +225,12 @@ export function EntryForm({ person, onSave, onCancel }: EntryFormProps) {
         </div>
       </div>
 
+      {submitError && (
+        <p role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
+          {submitError}
+        </p>
+      )}
+
       <div className="mt-6 flex flex-col-reverse gap-2 border-t border-slate-200 pt-5 sm:flex-row sm:justify-end">
         <button
           type="button"
@@ -225,9 +241,10 @@ export function EntryForm({ person, onSave, onCancel }: EntryFormProps) {
         </button>
         <button
           type="submit"
-          className="rounded-full bg-rose-500 px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 focus-visible:ring-offset-2"
+          disabled={saving}
+          className="rounded-full bg-rose-500 px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          Save record
+          {saving ? "Saving..." : "Save record"}
         </button>
       </div>
     </form>

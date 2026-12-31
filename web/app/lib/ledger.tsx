@@ -1,9 +1,9 @@
 import { createContext, useContext, useState, useEffect, type ReactNode } from "react"
 import type { Entry, Payment, Person, Transaction } from "../types/entry.types"
-import { sampleEntries, samplePayments } from "../data/sampleEntries"
+import { samplePayments } from "../data/sampleEntries"
 import { remaining } from "../utils/entry.utils"
 import { createPerson, fetchPeople } from "~/lib/api"
-import {createEntry, fetchEntries} from "~/lib/entriesApi"
+import { createEntry, fetchAllEntries, mapEntry } from "~/lib/entriesApi"
 import type { EntryInput } from "./entriesApi"
 
 interface Profile {
@@ -26,7 +26,7 @@ interface LedgerValue {
   transactions: Transaction[]
   profile: Profile
   addFriend: (name: string) => Promise<Person>
-  addEntry: (entry: Entry) => Promise<void>,
+  addEntry: (entry: Entry) => Promise<void>
   markReturned: (entryId: string) => void
   updateProfile: (name: string) => void
 }
@@ -34,17 +34,31 @@ interface LedgerValue {
 const LedgerContext = createContext<LedgerValue | null>(null)
 
 export function LedgerProvider({ children }: { children: ReactNode }) {
-  const [entries, setEntries] = useState<Entry[]>(sampleEntries)
+  const [entries, setEntries] = useState<Entry[]>([])
   const [friends, setFriends] = useState<Person[]>([])
   const [transactions, setTransactions] = useState<Transaction[]>(initialTransactions)
   const [profile, setProfile] = useState<Profile>({ name: "Kristine" })
 
   useEffect(() => {
-    fetchPeople()
-      .then(setFriends)
-      .catch((err) => console.error(err))
-  }, [])
+    async function load() {
+      try {
+        const [people, apiEntries] = await Promise.all([fetchPeople(), fetchAllEntries()])
+        setFriends(people)
 
+        const peopleById = new Map(people.map((p) => [p.id, p]))
+        setEntries(
+          apiEntries.flatMap((a) => {
+            const person = peopleById.get(a.person_id)
+            return person ? [mapEntry(a, person)] : []
+          }),
+        )
+      } catch (err) {
+        console.error(err)
+      }
+    }
+
+    load()
+  }, [])
 
   async function addFriend(name: string) {
     const person = await createPerson(name) // server generates the real UUID
@@ -53,7 +67,6 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
   }
 
   async function addEntry(entry: Entry) {
-
     const payload: EntryInput = {
       direction: entry.direction,
       type: entry.entry_type,
@@ -62,20 +75,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
       due_date: entry.due_date ?? null,
     }
     const created = await createEntry(entry.person.id, payload)
-
-    const saved: Entry = {
-      id: created.id,
-      person: entry.person,
-      note: created.note,
-      entry_type: created.type,
-      direction: created.direction,
-      amount_centavos: created.amount_centavos,
-      balance_centavos: created.amount_centavos,
-      due_date: created.due_date,
-      settled_at: entry.returned_at,
-    }
-    setEntries((list) => [saved, ...list])
-
+    setEntries((list) => [mapEntry(created, entry.person), ...list])
   }
 
   function markReturned(entryId: string) {
