@@ -8,6 +8,54 @@ You lend a charger to a classmate. A friend borrows your book. You borrow money 
 
 Sauli gives you one place to write it down, so you can check what you lent, what you still need to return, and who is involved.
 
+## Features
+
+- **Track money and items** — record whether you lent or borrowed, for how much or what item, and an optional due date.
+- **See what needs attention** — the dashboard shows how much you're owed, how much you owe, your net balance, and records that are due soon or overdue.
+- **Filter your records** — switch between all, "Owes you", and "You owe" on the Home page.
+- **Manage friends** — add people as you create a record, and remove them from your friend list with a confirmation dialog.
+- **Mark records as returned** — confirm a return and the record leaves your open list, while staying saved in the database.
+- **Transaction logs** — Profile keeps a history of money and items returned, plus payments recorded in the database.
+- **Stored in PostgreSQL** — people, entries, returns, and payments persist even after you refresh or come back later.
+
+## Screenshots
+
+### Dashboard
+
+An at-a-glance view of what you're owed, what you owe, your net balance, and the records that are due soon or overdue.
+
+![Sauli dashboard showing summary totals and due reminders](docs/screenshots/dashboard.png)
+
+### Home — records
+
+Your open records, filterable by direction. Each card shows the person, amount or item, due date, and a **Returned** switch.
+
+![Home page showing open records as cards with filters](docs/screenshots/home.png)
+
+### Adding a record and managing friends
+
+The **Add record** modal lets you pick an existing friend or add a new one. Hovering over a friend reveals a delete button for removing them from your list.
+
+![Add record modal with the friend picker and entry form](docs/screenshots/add-record.png)
+
+### Removing a friend
+
+Clicking the delete button on a friend opens a confirmation dialog before removing them. Their past records stay in the database but are hidden from your lists.
+
+![Remove friend confirmation dialog](docs/screenshots/remove-friend.png)
+
+### Marking a record as returned
+
+Selecting **Returned** opens a confirmation dialog. Confirming updates the record in the database, removes it from the open records list, and adds it to your transaction logs.
+
+![Mark as returned confirmation dialog](docs/screenshots/return-confirm.png)
+
+### Profile and transaction logs
+
+Update your display name and review payments, returned money, and returned items in the transaction log.
+
+![Profile page with display name form and transaction logs](docs/screenshots/profile.png)
+
 ## Built with
 
 1. React for the screens you see and click
@@ -48,15 +96,15 @@ Use this instead of installing PostgreSQL and doing step 2. Install [Docker Desk
 docker compose up db
 ```
 
-This starts PostgreSQL and creates the `sauli` database using the settings in `compose.yaml`. Keep that terminal open and use a new one for the next steps. Press Ctrl+C to stop it. Your records stay saved for the next run.
+This starts PostgreSQL and creates the `sauli` database using the settings in `docker-compose.yml`. Keep that terminal open and use a new one for the next steps. Press Ctrl+C to stop it. Your records stay saved for the next run.
 
 In step 3, use this line instead:
 
 ```
-DATABASE_URL=postgres://postgres:sauli@localhost:5432/sauli
+DATABASE_URL=postgres://postgres:saulipassword@localhost:5432/sauli
 ```
 
-The password `sauli` is only for running the project on your own computer.
+The password `saulipassword` is only for running the project on your own computer.
 
 ### 3. Add your database connection
 

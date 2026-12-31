@@ -25,7 +25,9 @@ export function AddRecordModal({ friends, onAddFriend, onRemoveFriend, onSave, o
     <dialog
       ref={ref}
       aria-labelledby="add-record-title"
-      onClose={onClose}
+      onClose={(e) => {
+        if (e.target === ref.current) onClose()
+      }}
       onClick={(e) => {
         if (e.target === ref.current) ref.current?.close()
       }}
