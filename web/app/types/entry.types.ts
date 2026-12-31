@@ -32,6 +32,7 @@ export interface Transaction {
 
 export interface Payment {
   id: string
+  person_id?: string
   person_name: string
   direction: LoanDirection
   amount_centavos: number
