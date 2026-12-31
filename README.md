@@ -1,6 +1,6 @@
 # Sauli
 
-A web app for keeping track of money and items you lend or borrow.
+An open-source web app for keeping track of money and items you lend or borrow.
 
 ## Why Sauli
 
