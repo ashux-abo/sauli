@@ -1,8 +1,8 @@
-import { createContext, useContext, useState, type ReactNode } from "react"
+import { createContext, useContext, useState, useEffect, type ReactNode } from "react"
 import type { Entry, Payment, Person, Transaction } from "../types/entry.types"
 import { sampleEntries, samplePayments } from "../data/sampleEntries"
 import { remaining } from "../utils/entry.utils"
-import { createPerson } from "~/lib/api"
+import { createPerson, fetchPeople } from "~/lib/api"
 
 interface Profile {
   name: string
@@ -33,9 +33,16 @@ const LedgerContext = createContext<LedgerValue | null>(null)
 
 export function LedgerProvider({ children }: { children: ReactNode }) {
   const [entries, setEntries] = useState<Entry[]>(sampleEntries)
-  const [friends, setFriends] = useState<Person[]>(() => sampleEntries.map((e) => e.person))
+  const [friends, setFriends] = useState<Person[]>([])
   const [transactions, setTransactions] = useState<Transaction[]>(initialTransactions)
   const [profile, setProfile] = useState<Profile>({ name: "Kristine" })
+
+  useEffect(() => {
+    fetchPeople()
+      .then(setFriends)
+      .catch((err) => console.error(err))
+  }, [])
+
 
   async function addFriend(name: string) {
     const person = await createPerson(name) // server generates the real UUID

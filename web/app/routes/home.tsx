@@ -1,6 +1,6 @@
 import { useState } from "react"
 import type { Route } from "./+types/home"
-import type { Entry, Person } from "~/types/entry.types"
+import type { Entry } from "~/types/entry.types"
 import { AddRecordButton } from "~/components/dashboard/AddRecordButton"
 import { AddRecordModal } from "~/components/dashboard/AddRecordModal"
 import { EmptyState } from "~/components/dashboard/EmptyState"
@@ -18,8 +18,6 @@ export function meta({}: Route.MetaArgs) {
 
 export default function Home() {
   const { entries, friends, addFriend, addEntry, markReturned } = useLedger()
-  const [people, setPeople] = useState<Person[]>([])
-  const [name, setName] = useState("");
   const [filter, setFilter] = useState<Filter>("all")
   const [adding, setAdding] = useState(false)
   const [returning, setReturning] = useState<Entry | null>(null)
@@ -28,18 +26,6 @@ export default function Home() {
   const open = entries.filter((e) => !e.settled_at && e.balance_centavos !== 0)
   const visible = open.filter((e) => filter === "all" || e.direction === filter)
   const handleAdd = () => setAdding(true)
-
-  async function addPeople() {
-    const res = await fetch("/api/people", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name }),
-    });
-    if (!res.ok) return console.error(res.status);
-    const created: Person = await res.json();
-    setPeople((prev) => [...prev, created])
-    setName("")
-  }
 
   return (
     <div className="space-y-8 p-5">
