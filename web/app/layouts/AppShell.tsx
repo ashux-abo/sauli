@@ -27,6 +27,10 @@ export default function AppShell() {
     return <Navigate to="/login" replace />
   }
 
+  if (!user.onboarding_completed) {
+    return <Navigate to="/onboarding" replace />
+  }
+
   async function handleLogout() {
     setSigningOut(true)
     try {

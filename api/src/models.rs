@@ -8,14 +8,19 @@ pub struct User {
     pub id: Uuid,
     pub username: String,
     pub email: String,
+    pub onboarding_completed: bool,
     pub created_at: DateTime<Utc>,
 }
 
 #[derive(Debug, Deserialize)]
 pub struct RegisterInput {
-    pub username: String,
     pub email: String,
     pub password: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct CompleteOnboardingInput {
+    pub username: String,
 }
 
 #[derive(Debug, Deserialize)]

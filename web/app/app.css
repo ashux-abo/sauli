@@ -10,3 +10,40 @@ body {
     background-color: white;
     color: black;
 }
+
+@keyframes onboarding-step-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes onboarding-illustration-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.onboarding-step {
+  animation: onboarding-step-in 220ms ease-out;
+}
+
+.onboarding-illustration {
+  animation: onboarding-illustration-in 320ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .onboarding-step,
+  .onboarding-illustration {
+    animation: none;
+  }
+}

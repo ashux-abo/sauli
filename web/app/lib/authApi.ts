@@ -4,6 +4,7 @@ export interface AuthUser {
   id: string
   username: string
   email: string
+  onboarding_completed: boolean
   created_at?: string
 }
 
@@ -13,7 +14,6 @@ export interface LoginInput {
 }
 
 export interface RegisterInput {
-  username: string
   email: string
   password: string
 }
@@ -22,6 +22,10 @@ export interface UpdateAccountInput {
   username?: string
   email?: string
   password?: string
+}
+
+export interface CompleteOnboardingInput {
+  username: string
 }
 
 export function register(input: RegisterInput) {
@@ -45,6 +49,13 @@ export function fetchMe() {
 export function updateAccount(input: UpdateAccountInput) {
   return request<AuthUser>("/api/auth/me", {
     method: "PATCH",
+    body: JSON.stringify(input),
+  })
+}
+
+export function completeOnboarding(input: CompleteOnboardingInput) {
+  return request<AuthUser>("/api/auth/onboarding/complete", {
+    method: "POST",
     body: JSON.stringify(input),
   })
 }

@@ -1,6 +1,6 @@
 use crate::{
     db::AppState,
-    models::{LoginInput, RegisterInput, UpdateAccountInput, User},
+    models::{CompleteOnboardingInput, LoginInput, RegisterInput, UpdateAccountInput, User},
 };
 use argon2::{
     Argon2,
@@ -30,6 +30,7 @@ pub fn router() -> Router<AppState> {
         .route("/login", post(login))
         .route("/logout", post(logout))
         .route("/me", get(me).patch(update_me))
+        .route("/onboarding/complete", post(complete_onboarding))
 }
 
 #[derive(Debug, serde::Serialize, FromRow)]
@@ -37,6 +38,7 @@ pub struct AuthUser {
     pub id: Uuid,
     pub username: String,
     pub email: String,
+    pub onboarding_completed: bool,
 }
 
 #[derive(Debug, FromRow)]
@@ -45,6 +47,7 @@ struct UserWithHash {
     username: String,
     email: String,
     password_hash: String,
+    onboarding_completed: bool,
     created_at: chrono::DateTime<Utc>,
 }
 
@@ -95,6 +98,12 @@ fn valid_email(email: &str) -> bool {
         return false;
     };
     !local.is_empty() && domain.contains('.') && !domain.starts_with('.') && !domain.ends_with('.')
+}
+
+fn placeholder_username(email: &str) -> String {
+    let local = email.split('@').next().unwrap_or("").trim();
+    let fallback = if local.is_empty() { "User" } else { local };
+    fallback.chars().take(50).collect()
 }
 
 fn validate_username(raw: &str) -> Result<String, ApiError> {
@@ -211,7 +220,7 @@ impl FromRequestParts<AppState> for AuthUser {
             .ok_or((StatusCode::UNAUTHORIZED, "Please sign in to continue."))?;
 
         let user = sqlx::query_as::<_, AuthUser>(
-            "SELECT u.id, u.username, u.email
+            "SELECT u.id, u.username, u.email, u.onboarding_completed
              FROM sessions s
              JOIN users u ON u.id = s.user_id
              WHERE s.token_hash = $1 AND s.expires_at > now()",
@@ -230,9 +239,9 @@ async fn register(
     axum::extract::State(state): axum::extract::State<AppState>,
     Json(input): Json<RegisterInput>,
 ) -> Result<Response, ApiError> {
-    let username = validate_username(&input.username)?;
     let email = validate_email(&input.email)?;
     validate_password(&input.password)?;
+    let username = placeholder_username(&email);
 
     let exists = sqlx::query_scalar::<_, bool>("SELECT EXISTS(SELECT 1 FROM users WHERE email = $1)")
         .bind(&email)
@@ -249,8 +258,9 @@ async fn register(
     let password_hash = hash_password_async(input.password).await?;
 
     let user = sqlx::query_as::<_, User>(
-        "INSERT INTO users (username, email, password_hash) VALUES ($1, $2, $3)
-         RETURNING id, username, email, created_at",
+        "INSERT INTO users (username, email, password_hash)
+         VALUES ($1, $2, $3)
+         RETURNING id, username, email, onboarding_completed, created_at",
     )
     .bind(&username)
     .bind(&email)
@@ -280,7 +290,8 @@ async fn login(
     let email = normalize_email(&input.email);
 
     let user = sqlx::query_as::<_, UserWithHash>(
-        "SELECT id, username, email, password_hash, created_at FROM users WHERE email = $1",
+        "SELECT id, username, email, password_hash, onboarding_completed, created_at
+         FROM users WHERE email = $1",
     )
     .bind(&email)
     .fetch_optional(&state.db)
@@ -307,6 +318,7 @@ async fn login(
         id: user.id,
         username: user.username,
         email: user.email,
+        onboarding_completed: user.onboarding_completed,
         created_at: user.created_at,
     };
     Ok(response_with_cookie(StatusCode::OK, cookie, body))
@@ -342,7 +354,8 @@ async fn update_me(
     Json(input): Json<UpdateAccountInput>,
 ) -> Result<Json<User>, ApiError> {
     let current = sqlx::query_as::<_, UserWithHash>(
-        "SELECT id, username, email, password_hash, created_at FROM users WHERE id = $1",
+        "SELECT id, username, email, password_hash, onboarding_completed, created_at
+         FROM users WHERE id = $1",
     )
     .bind(user.id)
     .fetch_optional(&state.db)
@@ -388,7 +401,7 @@ async fn update_me(
         "UPDATE users
          SET username = $1, email = $2, password_hash = $3
          WHERE id = $4
-         RETURNING id, username, email, created_at",
+         RETURNING id, username, email, onboarding_completed, created_at",
     )
     .bind(&username)
     .bind(&email)
@@ -406,6 +419,28 @@ async fn update_me(
             db_error(error)
         }
     })?;
+
+    Ok(Json(updated))
+}
+
+async fn complete_onboarding(
+    axum::extract::State(state): axum::extract::State<AppState>,
+    user: AuthUser,
+    Json(input): Json<CompleteOnboardingInput>,
+) -> Result<Json<User>, ApiError> {
+    let username = validate_username(&input.username)?;
+
+    let updated = sqlx::query_as::<_, User>(
+        "UPDATE users
+         SET username = $1, onboarding_completed = true
+         WHERE id = $2
+         RETURNING id, username, email, onboarding_completed, created_at",
+    )
+    .bind(&username)
+    .bind(user.id)
+    .fetch_one(&state.db)
+    .await
+    .map_err(db_error)?;
 
     Ok(Json(updated))
 }

@@ -7,7 +7,6 @@ interface Props {
 }
 
 interface FieldErrors {
-  username?: string
   email?: string
   password?: string
 }
@@ -27,7 +26,6 @@ function errorMessage(err: unknown, fallback: string) {
 export function AuthForm({ mode }: Props) {
   const { user, loading, login, register } = useAuth()
   const navigate = useNavigate()
-  const [username, setUsername] = useState("")
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [errors, setErrors] = useState<FieldErrors>({})
@@ -44,21 +42,14 @@ export function AuthForm({ mode }: Props) {
     )
   }
 
-  if (user) return <Navigate to="/" replace />
+  if (user) {
+    return <Navigate to={user.onboarding_completed ? "/" : "/onboarding"} replace />
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
-    const trimmedUsername = username.trim()
     const trimmedEmail = email.trim()
     const nextErrors: FieldErrors = {}
-
-    if (isRegister) {
-      if (!trimmedUsername) {
-        nextErrors.username = "Enter a username."
-      } else if (trimmedUsername.length > 50) {
-        nextErrors.username = "Use 50 characters or fewer."
-      }
-    }
 
     if (!trimmedEmail) {
       nextErrors.email = "Enter your email address."
@@ -79,11 +70,12 @@ export function AuthForm({ mode }: Props) {
     setFormError(null)
     try {
       if (isRegister) {
-        await register({ username: trimmedUsername, email: trimmedEmail, password })
+        await register({ email: trimmedEmail, password })
+        navigate("/onboarding", { replace: true })
       } else {
-        await login({ email: trimmedEmail, password })
+        const me = await login({ email: trimmedEmail, password })
+        navigate(me.onboarding_completed ? "/" : "/onboarding", { replace: true })
       }
-      navigate("/", { replace: true })
     } catch (err) {
       setFormError(
         errorMessage(
@@ -112,43 +104,11 @@ export function AuthForm({ mode }: Props) {
           </h1>
           <p className="mt-1 text-sm text-slate-500">
             {isRegister
-              ? "Start keeping your records in one calm place."
+              ? "Start keeping your records in one calm place. You'll pick your display name next."
               : "Sign in to see what you've lent and borrowed."}
           </p>
 
           <form onSubmit={submit} noValidate className="mt-6 space-y-4">
-            {isRegister && (
-              <div>
-                <label htmlFor="auth-username" className="block text-sm font-medium text-slate-700">
-                  Username
-                </label>
-                <input
-                  id="auth-username"
-                  type="text"
-                  value={username}
-                  onChange={(e) => {
-                    setUsername(e.target.value)
-                    setErrors((prev) => ({ ...prev, username: undefined }))
-                    setFormError(null)
-                  }}
-                  autoComplete="username"
-                  placeholder="What should we call you?"
-                  aria-invalid={Boolean(errors.username)}
-                  aria-describedby={errors.username ? "auth-username-error" : "auth-username-hint"}
-                  className={`${inputBase} mt-1.5 ${errors.username ? inputError : inputOk}`}
-                />
-                {errors.username ? (
-                  <p id="auth-username-error" className="mt-1.5 text-xs text-red-600">
-                    {errors.username}
-                  </p>
-                ) : (
-                  <p id="auth-username-hint" className="mt-1.5 text-xs text-slate-500">
-                    This is the name shown on your dashboard and profile.
-                  </p>
-                )}
-              </div>
-            )}
-
             <div>
               <label htmlFor="auth-email" className="block text-sm font-medium text-slate-700">
                 Email

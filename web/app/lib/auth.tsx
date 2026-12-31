@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react"
 import {
+  completeOnboarding as completeOnboardingRequest,
   fetchMe,
   login as loginRequest,
   logout as logoutRequest,
@@ -17,6 +18,7 @@ interface AuthValue {
   login: (input: LoginInput) => Promise<AuthUser>
   register: (input: RegisterInput) => Promise<AuthUser>
   updateAccount: (input: UpdateAccountInput) => Promise<AuthUser>
+  completeOnboarding: (username: string) => Promise<AuthUser>
   logout: () => Promise<void>
 }
 
@@ -63,6 +65,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return me
   }
 
+  async function completeOnboarding(username: string) {
+    const me = await completeOnboardingRequest({ username })
+    setUser(me)
+    return me
+  }
+
   async function logout() {
     try {
       await logoutRequest()
@@ -72,7 +80,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, updateAccount, logout }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        login,
+        register,
+        updateAccount,
+        completeOnboarding,
+        logout,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   )
