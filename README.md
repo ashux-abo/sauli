@@ -8,19 +8,28 @@ You lend a charger to a classmate. A friend borrows your book. You borrow money 
 
 Sauli gives you one place to write it down, so you can check what you lent, what you still need to return, and who is involved.
 
+Each person has their own account, chooses what Sauli should call them during a short onboarding, and only sees their own records.
+
 ## Features
 
+- **Personal accounts** — create an account with email and password; people, entries, payments, and returns are private to that account.
 - **Track money and items** — record whether you lent or borrowed, for how much or what item, and an optional due date.
 - **See what needs attention** — the dashboard shows how much you're owed, how much you owe, your net balance, and records that are due soon or overdue.
 - **Filter your records** — switch between all, "Owes you", and "You owe" on the Home page.
 - **Manage friends** — add people as you create a record, and remove them from your friend list with a confirmation dialog.
 - **Mark records as returned** — confirm a return and the record leaves your open list, while staying saved in the database.
 - **Transaction logs** — Profile keeps a history of money and items returned, plus payments recorded in the database.
-- **Three-step onboarding** — after creating an account, choose what Sauli should call you and get a quick tour before opening the dashboard.
-- **Private account details** — email and password are masked on Profile, and revealing your email requires typing a confirmation phrase.
+- **Three-step onboarding** — after signing up, choose what Sauli should call you for your dashboard greeting and profile, see how tracking works, and review your privacy before opening the dashboard.
+- **Private account details** — Profile masks your email and password. Revealing your email requires typing a confirmation phrase, and updating your details asks for confirmation first.
 - **Stored in PostgreSQL** — people, entries, returns, and payments persist even after you refresh or come back later.
 
 ## Screenshots
+
+### Three-step onboarding
+
+After registering with email and password, new users choose what Sauli should call them, see how tracking works, and review how their account stays private before opening the dashboard.
+
+![Sauli onboarding asking what the user wants to be called, with an illustration](docs/screenshots/onboarding.png)
 
 ### Dashboard
 
@@ -52,11 +61,11 @@ Selecting **Returned** opens a confirmation dialog. Confirming updates the recor
 
 ![Mark as returned confirmation dialog](docs/screenshots/return-confirm.png)
 
-### Profile and transaction logs
+### Profile, account details, and transaction logs
 
-Update your display name and review payments, returned money, and returned items in the transaction log.
+Update your username, reveal or edit your masked email, set a new password, and review payments, returned money, and returned items in the transaction log.
 
-![Profile page with display name form and transaction logs](docs/screenshots/profile.png)
+![Profile page showing username, masked account details, and transaction logs](docs/screenshots/profile.png)
 
 ## Built with
 
