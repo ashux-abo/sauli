@@ -12,7 +12,6 @@ Each person has their own account, chooses what Sauli should call them during a 
 
 ## Features
 
-<<<<<<< HEAD
 - **Personal accounts** — create an account with email and password; people, entries, payments, and returns are private to that account.
 - **Track money and items** — record whether you lent or borrowed, for how much or what item, and an optional due date.
 - **See what needs attention** — the dashboard shows how much you're owed, how much you owe, your net balance, and records that are due soon or overdue.
@@ -23,16 +22,6 @@ Each person has their own account, chooses what Sauli should call them during a 
 - **Three-step onboarding** — after signing up, choose what Sauli should call you for your dashboard greeting and profile, see how tracking works, and review your privacy before opening the dashboard.
 - **Private account details** — Profile masks your email and password. Revealing your email requires typing a confirmation phrase, and updating your details asks for confirmation first.
 - **Stored in PostgreSQL** — people, entries, returns, and payments persist even after you refresh or come back later.
-=======
-- **Money and item records:** Log what you lent or borrowed, with an optional due date.
-- **Dashboard:** See what you are owed, what you owe, your net balance, and records that are due soon or overdue.
-- **Filters:** View all open records, only "Owes you", or only "You owe".
-- **Friends list:** Add people while creating a record, and remove them after a confirmation.
-- **Returns:** Mark a record as returned to close it. It stays saved in the database.
-- **Transaction logs:** Review payments, returned money, and returned items from your Profile.
-- **Onboarding:** Choose a display name and take a three-step tour after signing up.
-- **Privacy:** Your email and password are masked on Profile. Revealing your email requires typing a confirmation phrase.
->>>>>>> 2c2d99cd91b47fb723c072474d808ea024ba840d
 
 ## Screenshots
 
@@ -72,15 +61,9 @@ After you confirm, the record moves from your open list to your transaction logs
 
 ![Mark as returned confirmation dialog](docs/screenshots/return-confirm.png)
 
-<<<<<<< HEAD
 ### Profile, account details, and transaction logs
 
 Update your username, reveal or edit your masked email, set a new password, and review payments, returned money, and returned items in the transaction log.
-=======
-### Profile
-
-Update your display name and review your transaction logs.
->>>>>>> 2c2d99cd91b47fb723c072474d808ea024ba840d
 
 ![Profile page showing username, masked account details, and transaction logs](docs/screenshots/profile.png)
 
